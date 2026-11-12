@@ -284,7 +284,7 @@ public final class Control {
             case "tail" -> ScreenText.tail(tab(app, r), Math.clamp(r.path("n").asInt(40), 1, 100_000), out);
             case "screen" -> ScreenView.read(tab(app, r), r.path("since").asLong(-1), out);
             case "lag" -> LagView.read(tab(app, r), out);
-            case "toc" -> TocView.read(tab(app, r), r.path("go").asInt(-1), out);
+            case "toc" -> TocView.read(tab(app, r), r.path("go").asInt(-1), r.path("profile").asText(""), out);
             case "scroll" -> {
                 var panel = live(app, r).widget.getTerminalPanel();
                 if (r.path("top").asBoolean(false)) panel.scrollTo(Integer.MIN_VALUE);

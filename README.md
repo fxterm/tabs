@@ -91,6 +91,23 @@ Select text in the terminal and a small bar appears beside it: **Copy**, **Read 
 
 Ctrl+= makes the text bigger, Ctrl+- smaller, and Ctrl+0 goes back to the default. Ctrl+mouse wheel and pinching on a touchpad or touch screen do the same. The size applies to every tab in every window and is remembered.
 
+### Reading a long conversation: the view stays put, and Contents
+
+Scrolling up to read stays where you put it, however much the program prints meanwhile (Claude Code flushes a whole reply at once, and used to drag the view away). The scroll bar is always there, with a track and a thumb you can see. Scroll to the bottom to follow the output again.
+
+**Contents** (F4, or the Contents button in the footer beside Find) opens a side panel listing the points of the tab: for Claude Code, each message you sent and each reply it gave. Up and Down, or a click, take the terminal to that point and keep the view there while the agent keeps working. "Hold view" keeps the view where it is even at the bottom, "Follow live" goes back. Esc closes the panel. It is off until you open it.
+
+How the points are found is a **profile**: a set of regular expressions (Java syntax, so the same on Windows, Linux and Mac) kept in `~/fxterm/tabs/toc-profiles.json`. The panel has two tabs, **Contents** (F2) and **Profile settings** (F3), and a profile chooser above them. A profile has:
+
+- *Your lines* and *Replies*: a line that matches is a point of that kind. Group 1, when the pattern has one, is the text shown; otherwise the whole match.
+- *but not right under a line matching*: skips a match when the line above matches (Claude Code's input box is a `❯` line under a `─` rule). *but not when its text matches*: skips some replies (Claude Code's tool calls, `Bash(...)`).
+- *First characters (speed)*: only lines starting with one of these are tested; empty tests every line.
+- *Program (regex)* and *Pick this profile by itself*: when the panel opens, the first profile that picks itself and whose Program pattern matches the tab's start command or one of the processes running in it (case ignored, `\` read as `/`) is used. Windows reports a running process's program path but not its arguments; Linux and Mac report both. Choosing a profile in the chooser overrides this for that tab.
+
+`claude-code` is built in, is the default, and is the sample to copy from: edit it, change the Name and Save to make your own. Changes show in the Contents tab as you type, a pattern that does not compile is named and never breaks the list, and Revert and Delete (the built-in one comes back as shipped) undo. A file that cannot be read is kept as `toc-profiles.json.unreadable` before anything is saved over it.
+
+From another program: `fxterm-tabs ctl toc id=<tab> [profile=<name>] [go=<n>]` answers the points (`go` takes the view to one and holds it), and `ctl lag id=<tab>` answers how long keys take to appear (key to echo, key to drawn, frame cost).
+
 ### Reading a tab from another program
 
 Another program on the same Windows user (a dashboard, a script, an AI agent that supervises others) can look at a tab through the control socket, without typing into it or changing anything:
@@ -133,7 +150,7 @@ What differs from Windows:
 - Ctrl+Shift+T new tab, Ctrl+Shift+N new window, Ctrl+Shift+W close tab
 - Ctrl+Tab opens the tab switcher (Ctrl+Shift+Tab opens it one up): type a number or part of a name, Up/Down, Enter; Ctrl+1..9 or Alt+1..9 go straight to a tab
 - Ctrl+Shift+PgUp / PgDn move the tab up / down
-- Ctrl+Shift+E compose, Ctrl+Shift+H history, Ctrl+F find
+- Ctrl+Shift+E compose, Ctrl+Shift+H history, Ctrl+F find, F4 contents (F2 / F3 switch its tabs)
 - Ctrl+= / Ctrl+- / Ctrl+0 font size
 - On a sleeping tab: Enter or F2 wake, F3 resume its last Claude conversation
 - F11 full screen

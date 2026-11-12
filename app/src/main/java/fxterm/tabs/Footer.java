@@ -19,7 +19,7 @@ public final class Footer extends HBox {
 
     final TabsWindow win;
     final Label all = new Label(), self = new Label(), where = new Label(), update = new Label(), zoom = new Label();
-    final Button copyText, paste, find, compose, recheck, zoomOut, zoomIn;
+    final Button copyText, paste, find, contents, compose, recheck, zoomOut, zoomIn;
     final Circle allDot = new Circle(4), selfDot = new Circle(4);
     final HBox readBar = new HBox(4);
     final Label speed = new Label();
@@ -84,10 +84,11 @@ public final class Footer extends HBox {
         copyText = flat(Icons.COPY, "Copy text", null, "Copy everything this tab shows and holds", app::copyText);
         paste = flat(Icons.PASTE, "Paste", null, "Paste into this tab (also: right-click)", app::paste);
         find = flat(Icons.SEARCH, "Find", Os.keys("Ctrl+F"), "Search this tab's text", app::find);
+        contents = flat(Icons.TOC, "Contents", "F4", "List this tab's messages and replies; click one to go there and keep the view there", () -> { var t = app.selected(); if (t != null) t.toggleToc(); });
         compose = flat(Icons.COMPOSE, "Compose", Os.keys("Ctrl+Shift+E"), "Write in an editor, then send it to this tab", app::toggleCompose);
         var updateBox = new HBox(2, update, recheck);
         updateBox.setAlignment(Pos.CENTER_LEFT);
-        getChildren().addAll(all, self, updateBox, where, readBar, magnify, copyText, paste, find, compose);
+        getChildren().addAll(all, self, updateBox, where, readBar, magnify, copyText, paste, find, contents, compose);
         magnified();
     }
 
@@ -170,6 +171,7 @@ public final class Footer extends HBox {
         copyText.setDisable(selected == null);
         paste.setDisable(!on);
         find.setDisable(!on);
+        contents.setDisable(!on);
         compose.setDisable(!on);
     }
 

@@ -337,6 +337,8 @@ public final class TerminalTab {
     /** PRP 27: the terminal, with the contents panel beside it while that is open. */
     final HBox row = new HBox();
     TocPane toc;
+    /** The TOC profile the user chose for this tab (by name); null until they do, then the automatic pick or claude-code is used. */
+    String tocProfile;
 
     void toggleToc() {
         if (widget == null) return;

@@ -74,7 +74,7 @@ public final class Bench {
     }
 
     void report() {
-        var line = "bench %s keys=%d measured=%d echo_ms %s drawn_ms %s".formatted(o.benchLabel, o.bench, drawn.size(), stats(echo), stats(drawn));
+        var line = "bench %s keys=%d measured=%d echo_ms %s drawn_ms %s".formatted(o.benchLabel, o.bench, drawn.size(), stats(echo), stats(drawn)) + " | meter " + LagView.stats(tab.widget.getTerminalPanel().lag.ms(com.techsenger.jeditermfx.ui.Lag.DRAWN)) + " frame " + LagView.stats(tab.widget.getTerminalPanel().lag.ms(com.techsenger.jeditermfx.ui.Lag.FRAME));
         System.out.println(line);
         if (o.benchOut != null) {
             try { Files.writeString(Path.of(o.benchOut), line + System.lineSeparator(), StandardOpenOption.CREATE, StandardOpenOption.APPEND); }

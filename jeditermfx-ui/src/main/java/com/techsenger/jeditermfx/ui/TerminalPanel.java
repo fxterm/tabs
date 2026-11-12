@@ -258,7 +258,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         this.pane.getStylesheets().add(css);
         setScrollBarRangeProperties(0, 80, 0, 80);
         updateScrolling(true);
-        terminalTextBuffer.addModelListener(() -> { changes.incrementAndGet(); repaint(); });
+        terminalTextBuffer.addModelListener(() -> { changes.incrementAndGet(); lag.echoed(); repaint(); });
         terminalTextBuffer.addTypeAheadModelListener(() -> repaint());
         terminalTextBuffer.addHistoryBufferListener(() -> myHistoryBufferLineCountChanged.set(true));
         mySelection.addListener((ov, oldV, newV) -> updateSelectedText());
@@ -304,6 +304,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
     }
 
     protected void reinitFontAndResize() {
+        damage.invalidate();
         initFont();
         sizeTerminalFromComponent();
     }
@@ -339,6 +340,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         }
         this.canvas.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             lastKeyNanos = System.nanoTime();
+            if (!e.getCode().isModifierKey()) lag.key();
             if (e.isConsumed()) {
                 return;
             }
@@ -421,6 +423,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         });
         this.scrollBar.valueProperty().addListener((ov, oldV, newV) -> {
             this.swingClientScrollOrigin = resolveSwingScrollBarValue();
+            if (!programmaticScroll) viewAnchor.dirty = true;
             repaint();
         });
         createRepaintTimer();
@@ -680,6 +683,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
 
     public void setPainting(boolean on) {
         painting = on;
+        damage.invalidate();
         if (myRepaintTimeLine == null) {
             return;
         }
@@ -840,6 +844,12 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
     /** fxterm-tabs fork: scrolls by that many lines (negative: up), for the control channel. */
     public void scrollBy(int lines) {
         moveScrollBar(lines);
+    }
+
+    /** fxterm-tabs fork (PRP 27): the buffer row at the top of the view, counted from the oldest history line (0), and the history size. */
+    public int[] viewTop() {
+        var history = myTerminalTextBuffer.getHistoryLinesCount();
+        return new int[] {history + swingClientScrollOrigin, history};
     }
 
     /** fxterm-tabs fork: to the top of the scrollback (Integer.MIN_VALUE) or the bottom (anything else). */
@@ -1045,15 +1055,47 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         return FxTransformers.toFxColor(getWindowForeground());
     }
 
-    private void doRepaint() {
-        resetColorCache();
+    /** fxterm-tabs fork: how long typing takes in this panel (PRP 27). */
+    public final Lag lag = new Lag();
+
+    /** fxterm-tabs fork (PRP 27): the rows that changed since they were last drawn; only those are drawn again. */
+    private final RowDamage damage = new RowDamage();
+
+    private void planDamage() {
+        var rows = myTermSize.getRows();
+        var overlay = mySelection.get() != null || myFindResult != null || readingRanges != null || hasUncommittedChars();
+        damage.begin(rows, canvas.getWidth(), canvas.getHeight(), myCharSize.getWidth(), myCharSize.getHeight(), overlay);
+        myTerminalTextBuffer.processHistoryAndScreenLines(swingClientScrollOrigin, rows, new RowHasher(damage, getColumnCount(),
+                s -> (s instanceof HyperlinkStyle l && isHoveredHyperlink(l) ? 1 : 0) | (myTextBlinkingTracker.shouldBlinkNow(s) ? 2 : 0)));
+        var cy = myCursor.getCoordY();
+        if (cy >= 0 && cy < rows) damage.add(cy, myCursor.getCoordX() * 64L + myCursor.computeCursorState().ordinal() * 8L + myCursor.getEffectiveShape().ordinal() + 0x7f4a7c15L);
+        damage.decide();
+    }
+
+    private void clearDamaged() {
         graphicsContext.setFill(getBackground());
-        graphicsContext.fillRect(0, 0, this.canvas.getWidth(), this.canvas.getHeight());
+        var w = canvas.getWidth();
+        if (damage.all) { graphicsContext.fillRect(0, 0, w, canvas.getHeight()); return; }
+        var ch = myCharSize.getHeight();
+        for (var r = 0; r < myTermSize.getRows(); r++) {
+            if (!damage.redraw(r)) continue;
+            var first = r;
+            while (r + 1 < myTermSize.getRows() && damage.redraw(r + 1)) r++;
+            graphicsContext.fillRect(0, first * ch, w, (r - first + 1) * ch);
+        }
+    }
+
+    private void doRepaint() {
+        var frameStart = System.nanoTime();
+        resetColorCache();
         this.fixScrollBarThumbVisibility();
+        var committed = false;
         try {
             myTerminalTextBuffer.lock();
             // update myClientScrollOrigin as scrollArea might have been invoked after last WeakRedrawTimer action
-            updateScrolling(false);
+            updateScrolling(viewAnchor.active());
+            planDamage();
+            clearDamaged();
             myTerminalTextBuffer.processHistoryAndScreenLines(swingClientScrollOrigin, myTermSize.getRows(),
                     new StyledTextConsumer() {
 
@@ -1062,6 +1104,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
                         @Override
                         public void consume(int x, int y, @NotNull TextStyle style, @NotNull CharBuffer characters, int startRow) {
                             int row = y - startRow;
+                            if (!damage.redraw(row)) return;
                             drawCharacters(x, row, style, characters, myFillCharacterBackgroundIncludingLineSpacing);
                             if (myFindResult != null && findResultHighlighted.get()) {
                                 List<Pair<Integer, Integer>> ranges = myFindResult.getRanges(characters);
@@ -1097,6 +1140,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
                         @Override
                         public void consumeNul(int x, int y, int nulIndex, TextStyle style, CharBuffer characters, int startRow) {
                             int row = y - startRow;
+                            if (!damage.redraw(row)) return;
                             if (mySelection.get() != null) {
                                 // compute intersection with all NUL areas, non-breaking
                                 Pair<Integer, Integer> interval = mySelection.get()
@@ -1118,7 +1162,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
                         }
                     });
             int cursorY = myCursor.getCoordY();
-            if (cursorY < getRowCount() && !hasUncommittedChars()) {
+            if (cursorY < getRowCount() && !hasUncommittedChars() && damage.redraw(cursorY)) {
                 int cursorX = myCursor.getCoordX();
                 Pair<Character, TextStyle> sc = myTerminalTextBuffer.getStyledCharAt(cursorX, cursorY);
                 String cursorChar = "" + sc.getFirst();
@@ -1134,13 +1178,17 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
                 }
                 myCursor.drawCursor(cursorChar, cursorStyle);
             }
+            damage.commit();
+            committed = true;
         } finally {
+            if (!committed) damage.invalidate();
             myTerminalTextBuffer.unlock();
         }
         resetColorCache();
         drawInputMethodUncommitedChars();
         drawMargins(this.canvas.getWidth(), this.canvas.getHeight());
         lastRepaintNanos = System.nanoTime();
+        lag.drawn(frameStart);
         if (repaintListener != null) repaintListener.run();
     }
 
@@ -1652,6 +1700,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
      * Nevertheless, to improve kerning we draw word characters as one block for monospaced fonts.
      */
     private void drawChars(int x, int y, @NotNull CharBuffer buf, @NotNull TextStyle style) {
+        if (drawAscii(x, y, buf, style)) return;
         // workaround to fix Swing bad rendering of bold special chars on Linux
         // TODO required for italic?
         CharBuffer renderingBuffer;
@@ -1710,6 +1759,25 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
             startOffset = endOffset;
         }
 
+    }
+
+    /** fxterm-tabs fork (PRP 27): a run of printable ASCII (nearly every cell of a screen of prose) needs no grapheme walk, no copies and no
+     *  clip: one fillText per visible character, in the same cell as the general path puts it, nothing for a space. */
+    private boolean drawAscii(int x, int y, CharBuffer buf, TextStyle style) {
+        var text = buf.getBuf();
+        var start = buf.getStart();
+        var end = start + buf.length();
+        if (style.hasOption(TextStyle.Option.BOLD) && mySettingsProvider.DECCompatibilityMode()) return false;
+        for (var i = start; i < end; i++) if (text[i] < 0x20 || text[i] > 0x7E) return false;
+        if (end == start) return true;
+        graphicsContext.setFont(getFontToDisplay(text, start, start + 1, style));
+        var baseLine = (double) Math.round((y + 1) * myCharSize.getHeight() - mySpaceBetweenLines / 2 - myDescent);
+        var charWidth = myCharSize.getWidth();
+        for (var i = start; i < end; i++) {
+            if (text[i] == ' ') continue;
+            graphicsContext.fillText(String.valueOf(text[i]), Math.round((x + i - start) * charWidth + getInsetX()), baseLine);
+        }
+        return true;
     }
 
     private static int shiftDwcToEnd(char[] text, int startOffset, int endOffset) {
@@ -1866,27 +1934,76 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         if (myScrollingEnabled) {
             int value = swingClientScrollOrigin;
             int historyLineCount = myTerminalTextBuffer.getHistoryLinesCount();
-            if (value == 0) {
-                setScrollBarRangeProperties(myTermSize.getRows(), myTermSize.getRows(), -historyLineCount, myTermSize.getRows());
+            int rows = myTermSize.getRows();
+            if (value == 0 && !viewAnchor.locked && (viewAnchor.dirty || viewAnchor.line == null)) {
+                viewAnchor.drop();
+                setScrollBarRangeProperties(rows, rows, -historyLineCount, rows);
             } else {
-                // if scrolled to a specific area, update scroll to keep showing this area
-                setScrollBarRangeProperties(
-                        Math.min(Math.max(value + dy, -historyLineCount), myTermSize.getRows()),
-                        myTermSize.getRows(),
-                        -historyLineCount,
-                        myTermSize.getRows());
+                // fxterm-tabs fork (PRP 27): keep the line the user is reading where it is (ViewAnchor), whatever arrived
+                myTerminalTextBuffer.lock();
+                try {
+                    if (viewAnchor.dirty) viewAnchor.capture(myTerminalTextBuffer, value);
+                    var target = viewAnchor.resolve(myTerminalTextBuffer).orElse(value + dy);
+                    var origin = Math.clamp((long) target, -historyLineCount, 0);
+                    // the scroll bar runs from -history to rows, the origin from -history to 0: the bar's own scale
+                    setScrollBarRangeProperties(historyLineCount == 0 ? rows : -historyLineCount + (origin + historyLineCount) / (double) historyLineCount * (rows + historyLineCount),
+                            rows, -historyLineCount, rows);
+                } finally {
+                    myTerminalTextBuffer.unlock();
+                }
             }
         } else {
             setScrollBarRangeProperties(myTermSize.getRows(), myTermSize.getRows(), 0, myTermSize.getRows());
         }
     }
 
-    private void setScrollBarRangeProperties(int value, int extent, int min, int max) {
-        this.scrollBar.setVisibleAmount(extent);
-        this.scrollBar.setMin(min);
-        this.scrollBar.setMax(max);
-        //value is updated in the end, because we have listener on value.
-        this.scrollBar.setValue(value);
+    /** fxterm-tabs fork (PRP 27): what the user is reading; see ViewAnchor. */
+    private final ViewAnchor viewAnchor = new ViewAnchor();
+    private boolean programmaticScroll;
+
+    /** fxterm-tabs fork (PRP 27): hold the view where it is even at the bottom, while the program keeps printing (false: follow again). */
+    public void setViewLocked(boolean on) {
+        viewAnchor.locked = on;
+        viewAnchor.dirty = true;
+        if (!on && swingClientScrollOrigin == 0) viewAnchor.drop();
+        updateScrolling(true);
+        repaint();
+    }
+
+    public boolean isViewLocked() { return viewAnchor.locked; }
+
+    /** fxterm-tabs fork (PRP 27): shows this buffer line at the top of the view and holds it there however much more is printed (a line
+     *  still on the live screen holds the view by locking it, until setViewLocked(false) or scrolling to the bottom). False: not in the buffer. */
+    public boolean showLine(TerminalLine target) {
+        myTerminalTextBuffer.lock();
+        try {
+            viewAnchor.line = target;
+            viewAnchor.dirty = false;
+            if (viewAnchor.resolve(myTerminalTextBuffer).isEmpty()) { viewAnchor.drop(); return false; }
+            if (viewAnchor.resolve(myTerminalTextBuffer).getAsInt() >= 0) viewAnchor.locked = true;
+            updateScrolling(true);
+        } finally {
+            myTerminalTextBuffer.unlock();
+        }
+        repaint();
+        return true;
+    }
+
+    /** fxterm-tabs fork (PRP 27): the view is at the live bottom and following. */
+    public boolean isFollowing() { return swingClientScrollOrigin == 0 && !viewAnchor.locked; }
+
+    private void setScrollBarRangeProperties(double value, int extent, int min, int max) {
+        programmaticScroll = true;
+        try {
+            this.scrollBar.setVisibleAmount(extent);
+            this.scrollBar.setMin(min);
+            this.scrollBar.setMax(max);
+            //value is updated in the end, because we have listener on value.
+            this.scrollBar.setValue(value);
+            this.swingClientScrollOrigin = resolveSwingScrollBarValue();
+        } finally {
+            programmaticScroll = false;
+        }
     }
 
     /** fxterm-tabs fork: counts every change of the model or the cursor, so a reader of the screen (ctl screen) can tell

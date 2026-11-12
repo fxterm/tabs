@@ -38,6 +38,9 @@ public final class Control {
                                                      since=<version of the last answer>: {unchanged:true,version} when nothing changed. A sleeping tab answers
                                                      its saved text unstyled with asleep:true. No scrollback.
               tail id= [n=40]                        the last n rows it printed, scrollback included, plain text: {lines, version}. A read
+              lag id=                                typing lag of a running tab, ms, last 256 samples: echo (key until the program's answer is in),
+                                                     drawn (key until it is painted), frame (cost of one repaint): {n,p50,p95,max} each. A read
+              toc id= [go=<n>]                       the turns of a Claude tab (user messages, Claude's replies): {n,user,text}; go=<n> shows turn n and holds the view there
               wait id= text=|regex= [timeout=ms]     answers when the visible screen contains it: {matched,row,version}, else error timeout
                                                      (default 30000, max 600000). Waits on its own thread, holds up nothing. A read
               scroll id= by=<lines>|top=true|bottom=true
@@ -204,7 +207,7 @@ public final class Control {
             return "{\"ok\":false,\"error\":\"not JSON\"}";
         }
         var cmd = req.path("cmd").asText();
-        if (!cmd.equals("screen") && !cmd.equals("tail")) Events.log("ctl", "request", req);
+        if (!cmd.equals("screen") && !cmd.equals("tail") && !cmd.equals("lag")) Events.log("ctl", "request", req);
         if (cmd.equals("wait")) return Wait.run(app, req).toString();
         Platform.runLater(() -> {
             try {
@@ -280,11 +283,15 @@ public final class Control {
             }
             case "tail" -> ScreenText.tail(tab(app, r), Math.clamp(r.path("n").asInt(40), 1, 100_000), out);
             case "screen" -> ScreenView.read(tab(app, r), r.path("since").asLong(-1), out);
+            case "lag" -> LagView.read(tab(app, r), out);
+            case "toc" -> TocView.read(tab(app, r), r.path("go").asInt(-1), out);
             case "scroll" -> {
                 var panel = live(app, r).widget.getTerminalPanel();
                 if (r.path("top").asBoolean(false)) panel.scrollTo(Integer.MIN_VALUE);
                 else if (r.path("bottom").asBoolean(false)) panel.scrollTo(Integer.MAX_VALUE);
-                else panel.scrollBy(r.path("by").asInt());
+                else if (r.has("by")) panel.scrollBy(r.path("by").asInt());
+                var v = panel.viewTop();
+                out.put("top", v[0]).put("history", v[1]);
             }
             case "collapse" -> {
                 var t = tab(app, r);

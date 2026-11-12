@@ -176,7 +176,9 @@ public final class TerminalTab {
         // the program ended by itself (exit in cmd): the tab goes, as in other terminals. An exit fxterm-tabs caused
         // (close, sleep) has already replaced the connector, so it is not mistaken for this.
         started.process.onExit().thenRun(() -> javafx.application.Platform.runLater(() -> { if (connector == started) onExit.accept(this); }));
-        host.getChildren().setAll(widget.getPane());
+        HBox.setHgrow(widget.getPane(), Priority.ALWAYS);
+        row.getChildren().setAll(widget.getPane());
+        host.getChildren().setAll(row);
         wakeButton = null;
         // a woken claude tab knows its session from the start, so it is never saved without it (see snapshot)
         if (sleeping != null && sleeping.claude() && lastClaude == null) lastClaude = sleeping;
@@ -328,7 +330,26 @@ public final class TerminalTab {
         });
         wakeButton = restore;
         StackPane.setAlignment(box, Pos.TOP_LEFT);
+        if (toc != null) { toc.stop(); toc = null; }
         host.getChildren().setAll(box);
+    }
+
+    /** PRP 27: the terminal, with the contents panel beside it while that is open. */
+    final HBox row = new HBox();
+    TocPane toc;
+
+    void toggleToc() {
+        if (widget == null) return;
+        if (toc != null) {
+            toc.stop();
+            row.getChildren().remove(toc);
+            toc = null;
+            widget.getTerminalPanel().getCanvas().requestFocus();
+            return;
+        }
+        toc = new TocPane(this, theme);
+        row.getChildren().add(toc);
+        toc.start();
     }
 
     boolean live() {

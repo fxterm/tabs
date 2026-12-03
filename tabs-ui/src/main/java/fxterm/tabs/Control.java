@@ -149,7 +149,8 @@ public final class Control {
             var server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
             server.bind(UnixDomainSocketAddress.of(path));
             Thread.ofPlatform().daemon().name("control").start(() -> {
-                while (true) {
+                // closed by release: Tabs itself has ended the process by then, an embedding app goes on without it
+                while (server.isOpen()) {
                     try {
                         var ch = server.accept();
                         Thread.ofVirtual().name("control-request").start(() -> answer(app, ch));

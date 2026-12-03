@@ -13,10 +13,10 @@
         <dependency><groupId>io.github.fxterm</groupId><artifactId>fxterm-jeditermfx-ui</artifactId></dependency>
         <dependency><groupId>com.techsenger.jeditermfx</groupId><artifactId>jeditermfx-core</artifactId></dependency>
         <dependency><groupId>org.jetbrains.pty4j</groupId><artifactId>pty4j</artifactId></dependency>
-        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-base</artifactId><classifier>${javafx.classifier}</classifier></dependency>
-        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-graphics</artifactId><classifier>${javafx.classifier}</classifier></dependency>
-        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><classifier>${javafx.classifier}</classifier></dependency>
-        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-swing</artifactId><classifier>${javafx.classifier}</classifier></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-base</artifactId><classifier>${javafx.classifier}</classifier><scope>provided</scope></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-graphics</artifactId><classifier>${javafx.classifier}</classifier><scope>provided</scope></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><classifier>${javafx.classifier}</classifier><scope>provided</scope></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-swing</artifactId><classifier>${javafx.classifier}</classifier><scope>provided</scope></dependency>
         <dependency><groupId>io.github.prosefx</groupId><artifactId>prosefx-writer</artifactId></dependency>
         <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     </dependencies>

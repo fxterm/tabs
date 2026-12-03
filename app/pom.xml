@@ -15,6 +15,11 @@
 
     <dependencies>
         <dependency><groupId>io.github.fxterm</groupId><artifactId>fxterm-tabs-ui</artifactId></dependency>
+        <!-- the libraries take JavaFX as provided (an embedding app brings its own); the app ships it, for its platform -->
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-base</artifactId><classifier>${javafx.classifier}</classifier></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-graphics</artifactId><classifier>${javafx.classifier}</classifier></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><classifier>${javafx.classifier}</classifier></dependency>
+        <dependency><groupId>org.openjfx</groupId><artifactId>javafx-swing</artifactId><classifier>${javafx.classifier}</classifier></dependency>
         <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-nop</artifactId></dependency>
     </dependencies>
 

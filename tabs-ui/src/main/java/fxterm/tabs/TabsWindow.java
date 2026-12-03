@@ -478,7 +478,7 @@ public final class TabsWindow {
     /** What is running in a live tab beyond its own shell, as a sentence for the close question; null for a bare shell
      *  (or a tab asleep), which is closed without asking. */
     static String running(TerminalTab t) {
-        if (t.separator || !t.live()) return null;
+        if (t.separator || !t.local()) return null;
         var pid = t.connector.process.pid();
         var claude = ClaudeProbe.of(pid);
         if (claude.isPresent()) {

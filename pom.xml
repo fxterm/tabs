@@ -3,12 +3,13 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.fxterm</groupId>
     <artifactId>fxterm-tabs-parent</artifactId>
-    <version>0.1.8</version>
+    <version>0.2.0</version>
     <packaging>pom</packaging>
     <description>fxterm-tabs (FxTerminalTabs): a Windows terminal with vertical tabs and sleeping tabs, made for long Claude Code sessions.</description>
 
     <modules>
         <module>jeditermfx-ui</module>
+        <module>tabs-ui</module>
         <module>app</module>
     </modules>
 
@@ -41,6 +42,9 @@
         <dependencies>
             <dependency>
                 <groupId>io.github.fxterm</groupId><artifactId>fxterm-jeditermfx-ui</artifactId><version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.fxterm</groupId><artifactId>fxterm-tabs-ui</artifactId><version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.techsenger.jeditermfx</groupId><artifactId>jeditermfx-core</artifactId><version>${jeditermfx.version}</version>

@@ -43,7 +43,7 @@ public final class History {
 
     /** ~/fxterm/tabs/history, or beside the --state file, so a test never writes into the real history. */
     History(Options o) {
-        dir = o.state != null ? Path.of(o.state + ".history") : Path.of(System.getProperty("user.home"), "fxterm", "tabs", "history");
+        dir = o.state != null ? Path.of(o.state + ".history") : Home.of("history");
         index = dir.resolve("history.jsonl");
         texts = dir.resolve("text");
     }

@@ -26,6 +26,8 @@ public final class TerminalTab {
     String cwd;
     JediTermFxWidget widget;
     PtyConnector connector;
+    /** Set for a tab an embedding app opened on its own connector (Tabs.open): never saved, slept or restored. */
+    com.techsenger.jeditermfx.core.TtyConnector remote;
     SavedTab sleeping;
     Consumer<TerminalTab> onExit = t -> { };
     Runnable wake = () -> { };
@@ -166,8 +168,8 @@ public final class TerminalTab {
         widget = new JediTermFxWidget(120, 30, new Theme(theme, o));
         widget.getTerminalPanel().changes = version;
         version.incrementAndGet();
-        connector = new PtyConnector(argv, cwd, 120, 30, id);
-        widget.setTtyConnector(connector);
+        if (remote == null) connector = new PtyConnector(argv, cwd, 120, 30, id);
+        widget.setTtyConnector(remote != null ? remote : connector);
         widget.getTerminalPanel().setTitleListener(t -> { if (!t.isBlank()) title.set(t); });
         widget.addHyperlinkFilter(new Links(true));
         widget.getTerminalPanel().setSelectionListener((x, y) -> { if (owner != null) owner.selectionPopup(this, x, y); });
@@ -175,7 +177,7 @@ public final class TerminalTab {
         var started = connector;
         // the program ended by itself (exit in cmd): the tab goes, as in other terminals. An exit fxterm-tabs caused
         // (close, sleep) has already replaced the connector, so it is not mistaken for this.
-        started.process.onExit().thenRun(() -> javafx.application.Platform.runLater(() -> { if (connector == started) onExit.accept(this); }));
+        if (started != null) started.process.onExit().thenRun(() -> javafx.application.Platform.runLater(() -> { if (connector == started) onExit.accept(this); }));
         HBox.setHgrow(widget.getPane(), Priority.ALWAYS);
         row.getChildren().setAll(widget.getPane());
         host.getChildren().setAll(row);
@@ -354,6 +356,11 @@ public final class TerminalTab {
         toc.start();
     }
 
+    /** A shell of its own (a ConPTY process), as opposed to a terminal fed by an embedding app's connector. */
+    boolean local() {
+        return connector != null;
+    }
+
     boolean live() {
         return widget != null;
     }
@@ -376,6 +383,7 @@ public final class TerminalTab {
             try { widget.close(); } catch (RuntimeException ignored) { }
         }
         if (connector != null) connector.close();
+        if (remote != null) try { remote.close(); } catch (RuntimeException ignored) { }
         widget = null;
         connector = null;
     }

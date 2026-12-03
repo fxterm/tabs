@@ -85,8 +85,11 @@ final class WindowMenus {
                 item(Os.keys("Smaller text   Ctrl+-"), () -> app.fontSize(FontSize.get() - FontSize.STEP)),
                 item(Os.keys("Normal size   Ctrl+0"), () -> app.fontSize(FontSize.base)), new SeparatorMenuItem(),
                 item(Os.keys("Go to a tab in any window…   Ctrl+Tab"), () -> app.switcher.open(w, 0)),
-                item(Os.keys("New window   Ctrl+Shift+N"), () -> app.newWindow(null, Double.NaN, Double.NaN, w)), new SeparatorMenuItem(),
-                item("Check for a newer version now", () -> { if (app.updates != null) app.updates.recheck(); }));
+                item(Os.keys("New window   Ctrl+Shift+N"), () -> app.newWindow(null, Double.NaN, Double.NaN, w)));
+        // an embedding app updates itself, and adds its own entries instead
+        if (!app.embedded) menu.getItems().addAll(new SeparatorMenuItem(), item("Check for a newer version now", () -> { if (app.updates != null) app.updates.recheck(); }));
+        if (!app.extraMenu.isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+        app.extraMenu.forEach(s -> menu.getItems().add(s.get()));
         menu.show(anchor, Side.BOTTOM, 0, 0);
     }
 

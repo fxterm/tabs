@@ -232,7 +232,7 @@ public final class Quote {
 
     /** Writes the text to a new reply file for the tab and opens it; the path, for `@path`. */
     static Path writeAndEdit(TerminalTab t, String text) throws IOException {
-        var session = t.live() ? ClaudeProbe.of(t.connector.process.pid()).map(c -> c.sessionId).orElse(null) : null;
+        var session = t.local() ? ClaudeProbe.of(t.connector.process.pid()).map(c -> c.sessionId).orElse(null) : null;
         var file = replyFile(t.where(), session);
         Files.createDirectories(file.getParent());
         Files.writeString(file, text.endsWith("\n") ? text : text + "\n", StandardCharsets.UTF_8);

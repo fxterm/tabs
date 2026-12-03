@@ -7,7 +7,7 @@ import javafx.stage.Stage;
 /** Window position, size and the tab list's width, kept across runs in ~/fxterm/tabs/window.json. */
 public final class WindowState {
 
-    static final Path FILE = Path.of(System.getProperty("user.home"), "fxterm", "tabs", "window.json");
+    static final Path FILE = Home.of("window.json");
     static final ObjectMapper JSON = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     public double x = Double.NaN, y = Double.NaN, width = 1200, height = 720, sidebar = 240;

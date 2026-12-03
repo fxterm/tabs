@@ -47,9 +47,19 @@ public final class TabsApp extends Application {
         a.show();
     }
 
+    /** Started by an embedding app (Tabs.start), not as Tabs itself: no update check, and quitting closes the windows
+     *  without ending the process. */
+    boolean embedded;
+    /** Entries an embedding app adds to the end of every window's gear menu; made fresh each time the menu opens. */
+    final List<Supplier<javafx.scene.control.MenuItem>> extraMenu = new ArrayList<>();
+
     @Override
     public void start(Stage first) throws Exception {
-        options = Options.parse(getParameters().getRaw());
+        start(first, Options.parse(getParameters().getRaw()));
+    }
+
+    void start(Stage first, Options parsed) {
+        options = parsed;
         Events.init(options);
         Events.log("start", "pid", ProcessHandle.current().pid());
         theme = TabbyTheme.load(options.theme);
@@ -67,13 +77,14 @@ public final class TabsApp extends Application {
         var main = windows.getFirst();
         var asked = request != null && !"show".equals(request.kind) ? main.adopt(wire(TerminalTab.of(options, theme, request))) : null;
         if (main.realTabs().isEmpty()) for (var i = 0; i < options.tabs; i++) main.adopt(wire(TerminalTab.fresh(options, theme)));
-        windows.removeIf(w -> w.realTabs().isEmpty());
+        // an embedding app may start with no tab of its own yet (--tabs 0): its first window stays
+        windows.removeIf(w -> w.realTabs().isEmpty() && !(embedded && w == main));
         for (var i = 0; i < windows.size(); i++) {
             var w = windows.get(i);
             if (options.wakeAll) for (var t : w.realTabs().reversed()) w.list.getSelectionModel().select(t);
             if (asked != null && w == main) w.list.getSelectionModel().select(asked);
             // the tab that was shown when Tabs closed, else the first real tab
-            else w.list.getSelectionModel().select(w.realTabs().stream().filter(t -> t.wasSelected).findFirst().orElse(w.realTabs().getFirst()));
+            else if (!w.realTabs().isEmpty()) w.list.getSelectionModel().select(w.realTabs().stream().filter(t -> t.wasSelected).findFirst().orElse(w.realTabs().getFirst()));
             w.open(state(states, i));
         }
         lastFocused = main;
@@ -88,8 +99,8 @@ public final class TabsApp extends Application {
         // a test run (off-screen, or its own state file) does not go to the network unless asked to
         updates = new UpdateCheck(() -> windows.forEach(w -> w.footer.updateStatus(updates)));
         windows.forEach(w -> w.footer.updateStatus(updates));
-        JarWatch.start(() -> Platform.runLater(() -> windows.forEach(w -> w.footer.updateStatus(updates))));
-        if (!options.offscreen && options.state == null || options.checkUpdates) updates.start();
+        if (!embedded) JarWatch.start(() -> Platform.runLater(() -> windows.forEach(w -> w.footer.updateStatus(updates))));
+        if (!embedded && (!options.offscreen && options.state == null || options.checkUpdates)) updates.start();
         TestHooks.start(main, main.scene, options);
     }
 
@@ -203,7 +214,7 @@ public final class TabsApp extends Application {
 
     /** True when none of the tabs has claude mid-reply, or the user agreed to end them anyway. */
     static boolean okToEnd(Stage owner, List<TerminalTab> which, String consequence) {
-        var busy = which.stream().filter(TerminalTab::live).flatMap(t -> ClaudeProbe.of(t.connector.process.pid()).stream())
+        var busy = which.stream().filter(TerminalTab::local).flatMap(t -> ClaudeProbe.of(t.connector.process.pid()).stream())
                 .filter(c -> !c.idle()).map(c -> c.name != null ? c.name : c.sessionId).toList();
         return busy.isEmpty() || Ui.confirm(owner, "Still working: " + String.join(", ", busy) + ".\n" + consequence);
     }
@@ -263,7 +274,7 @@ public final class TabsApp extends Application {
                     if (t.live()) history.record(s, "open when Tabs closed");
                 }
             }
-            var busy = all.stream().filter(TerminalTab::live).flatMap(t -> ClaudeProbe.of(t.connector.process.pid()).stream())
+            var busy = all.stream().filter(TerminalTab::local).flatMap(t -> ClaudeProbe.of(t.connector.process.pid()).stream())
                     .filter(c -> !c.idle()).map(c -> c.name != null ? c.name : c.sessionId).toList();
             Platform.runLater(() -> {
                 if (!busy.isEmpty() && !Ui.confirm(owner, "Still working: " + String.join(", ", busy)
@@ -274,6 +285,12 @@ public final class TabsApp extends Application {
                 if (!options.offscreen && options.state == null) WindowState.saveAll(snapshot);
                 Control.release(options.state);
                 Events.log("quit", "windows", snapshot.size(), "tabs", saved.size());
+                if (embedded) {
+                    // the embedding app's process goes on: only the windows go
+                    snapshot.forEach(w -> w.stage.close());
+                    windows.clear();
+                    return;
+                }
                 if (restartAfterQuit) AppUpdate.relaunch();
                 Platform.exit();
                 System.exit(0);

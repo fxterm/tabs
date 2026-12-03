@@ -30,7 +30,7 @@ final class JarWatch {
 
     static Path jar() {
         try {
-            var p = Path.of(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            var p = Path.of(JarWatch.class.getProtectionDomain().getCodeSource().getLocation().toURI());
             return Files.isRegularFile(p) && p.toString().endsWith(".jar") ? p : null;
         } catch (Exception e) {
             return null;

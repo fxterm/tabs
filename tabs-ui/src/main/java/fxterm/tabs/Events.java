@@ -10,7 +10,7 @@ public final class Events {
 
     static final ObjectMapper JSON = new ObjectMapper();
     static final long MAX = 5L << 20;
-    static Path file = Path.of(System.getProperty("user.home"), "fxterm", "tabs", "events.jsonl");
+    static Path file = Home.of("events.jsonl");
 
     static void init(Options o) {
         if (o.state != null) file = Path.of(o.state + ".events.jsonl");

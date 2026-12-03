@@ -93,7 +93,7 @@ public final class Control {
      *  Unix-domain socket path is limited to about 100 characters). */
     static Path socket(String state) {
         if (state == null) return System.getenv("FXTERM_TABS_INSTANCE") != null ? Path.of(System.getenv("FXTERM_TABS_INSTANCE"))
-                : Path.of(System.getProperty("user.home"), "fxterm", "tabs", "run", "ctl.sock");
+                : Home.of("run", "ctl.sock");
         return Path.of(System.getProperty("java.io.tmpdir"), "fxtabs-" + Integer.toHexString(state.hashCode()) + ".sock");
     }
 
@@ -366,7 +366,7 @@ public final class Control {
                 if (t.separator) { n.put("separator", true).put("collapsed", t.collapsed).put("hideAsleep", t.hideAsleep); continue; }
                 if (w.folded(t)) n.put("folded", true);
                 n.put("folder", t.where()).put("live", t.live()).put("selected", t == w.selected()).put("color", t.color.get()).put("attention", t.attention());
-                if (t.live()) {
+                if (t.local()) {
                     n.put("pid", t.connector.process.pid());
                     ClaudeProbe.of(t.connector.process.pid()).ifPresent(c -> n.putObject("claude").put("session", c.sessionId).put("status", c.status).put("name", c.name));
                 }
@@ -394,7 +394,7 @@ public final class Control {
         var id = r.path("tab").asText("");
         var named = app.allTabs().stream().filter(t -> !t.separator && t.id.equals(id)).findFirst();
         if (named.isPresent()) return named.get();
-        var shells = app.allTabs().stream().filter(t -> !t.separator && t.live()).collect(java.util.stream.Collectors.toMap(t -> t.connector.process.pid(), t -> t, (a, b) -> a));
+        var shells = app.allTabs().stream().filter(t -> !t.separator && t.local()).collect(java.util.stream.Collectors.toMap(t -> t.connector.process.pid(), t -> t, (a, b) -> a));
         for (var h = ProcessHandle.of(r.path("pid").asLong(0)); h.isPresent(); h = h.get().parent()) {
             var t = shells.get(h.get().pid());
             if (t != null) return t;

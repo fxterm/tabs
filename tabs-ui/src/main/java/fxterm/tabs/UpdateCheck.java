@@ -12,7 +12,7 @@ import javafx.application.Platform;
  *  The last answer is kept in ~/fxterm/tabs/update.json so the footer has something to show at once. */
 public final class UpdateCheck {
 
-    static final Path FILE = Path.of(System.getProperty("user.home"), "fxterm", "tabs", "update.json");
+    static final Path FILE = Home.of("update.json");
     static final URI FEED = URI.create("https://github.com/fxterm/tabs/releases/latest/download/fxterm-tabs.update.json");
     static final String PAGE = "https://github.com/fxterm/tabs/releases/latest";
     static final Duration EVERY = Duration.ofHours(24);

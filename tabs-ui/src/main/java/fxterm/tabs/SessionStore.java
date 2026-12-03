@@ -13,7 +13,7 @@ public final class SessionStore {
     final Path file;
 
     SessionStore(Options o) {
-        file = o.state != null ? Path.of(o.state) : Path.of(System.getProperty("user.home"), "fxterm", "tabs", "session.json");
+        file = o.state != null ? Path.of(o.state) : Home.of("session.json");
     }
 
     List<SavedTab> load() {

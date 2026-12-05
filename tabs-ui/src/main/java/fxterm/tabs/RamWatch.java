@@ -51,11 +51,14 @@ public final class RamWatch {
             }
         }
         var self = Mem.workingSet(ProcessHandle.current().pid());
-        if (any || Math.abs(self - selfBytes) >= MIN_CHANGE) {
+        var gpu = GfxView.used();
+        var failing = System.currentTimeMillis() - GfxView.lastRenderErrorAt < 2 * PERIOD_MS;
+        if (any || failing || Math.abs(self - selfBytes) >= MIN_CHANGE || Math.abs(gpu - gpuBytes) >= MIN_CHANGE) {
             selfBytes = self;
+            gpuBytes = gpu;
             Platform.runLater(changed);
         }
     }
 
-    volatile long selfBytes;
+    volatile long selfBytes, gpuBytes;
 }

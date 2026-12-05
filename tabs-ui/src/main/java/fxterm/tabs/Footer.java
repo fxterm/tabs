@@ -18,7 +18,8 @@ public final class Footer extends HBox {
     static TabbyTheme theme;
 
     final TabsWindow win;
-    final Label all = new Label(), self = new Label(), where = new Label(), update = new Label(), zoom = new Label();
+    final Label all = new Label(), self = new Label(), gpu = new Label(), where = new Label(), update = new Label(), zoom = new Label();
+    final Circle gpuDot = new Circle(4);
     final Button copyText, paste, find, contents, compose, recheck, zoomOut, zoomIn;
     final Circle allDot = new Circle(4), selfDot = new Circle(4);
     final HBox readBar = new HBox(4);
@@ -32,7 +33,9 @@ public final class Footer extends HBox {
         setStyle(Ui.footer(theme));
         setAlignment(Pos.CENTER_LEFT);
         setSpacing(8);
-        for (var l : List.of(all, self, update)) l.setMinWidth(Region.USE_PREF_SIZE);
+        for (var l : List.of(all, self, gpu, update)) l.setMinWidth(Region.USE_PREF_SIZE);
+        gpu.setGraphic(gpuDot);
+        gpu.setTooltip(new Tooltip());
         all.setGraphic(allDot);
         all.setTooltip(new Tooltip("Every live tab's shell and the program it runs (claude), together"));
         self.setGraphic(selfDot);
@@ -88,7 +91,7 @@ public final class Footer extends HBox {
         compose = flat(Icons.COMPOSE, "Compose", Os.keys("Ctrl+Shift+E"), "Write in an editor, then send it to this tab", app::toggleCompose);
         var updateBox = new HBox(2, update, recheck);
         updateBox.setAlignment(Pos.CENTER_LEFT);
-        getChildren().addAll(all, self, updateBox, where, readBar, magnify, copyText, paste, find, contents, compose);
+        getChildren().addAll(all, self, gpu, updateBox, where, readBar, magnify, copyText, paste, find, contents, compose);
         magnified();
     }
 
@@ -166,6 +169,7 @@ public final class Footer extends HBox {
         allDot.setFill(Color.web(colour));
         all.setStyle(chip(colour));
         self.setText("Tabs app " + Mem.mb(selfBytes));
+        GfxView.chip(gpu, gpuDot);
         if (!where.getText().startsWith("copied: ")) where.setText(selected == null ? "" : selected.where());
         var on = selected != null && selected.live();
         copyText.setDisable(selected == null);

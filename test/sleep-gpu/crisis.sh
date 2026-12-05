@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PRP 000V: the window that stopped drawing on 2026-12-05, made on purpose. An offscreen Tabs with a 64 MB graphics pool
+# PRP 000V: the window that stopped drawing on 2026-12-05, made on purpose. An offscreen Tabs with a 40 MB graphics pool (each terminal about 4 MB, Tabs itself about 27)
 # (prism.maxvram) gets 6 cmd tabs, each shown once, until every frame fails as it did that day (render errors counted
 # by `ctl gfx`). Then two ways out, each in its own window:
 #   A. hibernate 5 of the 6 (no release): does drawing come back?
@@ -13,7 +13,7 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected 
 
 crisis() {  # starts a window and drives it into the crisis; sets OUT, ST, WPID, IDS
     OUT="$(mktemp -d)"; local H="$OUT/home"; mkdir -p "$H/fxterm/tabs"; WH="$(cygpath -w "$H")"; ST="$WH\\state.json"
-    java -Dprism.maxvram=64m -Duser.home="$WH" -Xmx512m -cp "$JAR" fxterm.tabs.Main --offscreen true --state "$ST" --restore false --theme builtin --serve true --quit-after 150000 --tabs 1 --shell cmd.exe >"$OUT/tabs.err" 2>&1 &
+    java -Dprism.maxvram=40m -Duser.home="$WH" -Xmx512m -cp "$JAR" fxterm.tabs.Main --offscreen true --state "$ST" --restore false --theme builtin --serve true --quit-after 150000 --tabs 1 --shell cmd.exe >"$OUT/tabs.err" 2>&1 &
     for i in $(seq 1 40); do N=$(c list | jq '.windows[0].tabs | length' 2>/dev/null); [ "$N" = "1" ] && break; sleep 1; done
     WPID=$(jcmd -l | grep -F "$ST" | awk '{print $1}')
     [ "$N" != "1" ] || [ -z "$WPID" ] && { echo "HARNESS: Tabs did not start"; exit 2; }

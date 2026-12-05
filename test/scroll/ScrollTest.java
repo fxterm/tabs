@@ -40,8 +40,18 @@ public class ScrollTest {
         }
     }
 
+    /** Waits for the flush to arrive and end (history no longer growing), then for a repaint: the view is anchored when the
+     *  panel repaints, so a read between a buffer change and the next frame counts the old origin against the new history. */
     static void growsBy250(String id, int before) throws Exception {
         for (var i = 0; i < 100 && scroll(id, "").path("history").asInt() < before + 250; i++) Thread.sleep(100);
+        var last = -1;
+        for (var i = 0; i < 50; i++) {
+            var now = scroll(id, "").path("history").asInt();
+            if (now == last) break;
+            last = now;
+            Thread.sleep(200);
+        }
+        Thread.sleep(300);
     }
 
     public static void main(String[] a) throws Exception {

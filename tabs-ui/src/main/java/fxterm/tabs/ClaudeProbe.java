@@ -10,16 +10,15 @@ public final class ClaudeProbe {
 
     static final Path SESSIONS = Path.of(System.getProperty("user.home"), ".claude", "sessions");
     static final ObjectMapper JSON = new ObjectMapper();
-    static final Set<String> DROP_WITH_VALUE = Set.of("--resume", "-r", "--session-id"),
-            DROP = Set.of("--continue", "-c", "--fork-session");
 
     long pid;
     String sessionId, cwd, status, name;
     long statusUpdatedAt;
     List<String> args = List.of();
 
+    /** The claude in a tab: the tab's own process (a tab opened with claude as its command) or one under its shell. */
     static Optional<ClaudeProbe> of(long ptyPid) {
-        return ProcessHandle.of(ptyPid).stream().flatMap(ProcessHandle::descendants)
+        return ProcessHandle.of(ptyPid).stream().flatMap(p -> Stream.concat(Stream.of(p), p.descendants()))
                 .filter(p -> Os.WIN ? p.info().command().map(c -> c.toLowerCase().endsWith("claude.exe")).orElse(false)
                         : Files.isReadable(SESSIONS.resolve(p.pid() + ".json")))
                 .findFirst().flatMap(p -> read(p.pid()));
@@ -81,19 +80,13 @@ public final class ClaudeProbe {
         return out;
     }
 
-    /** The flags to start it with again, minus whatever chose the session (the resume adds its own). */
+    /** The options to start it with again: no prompt, nothing that chose the session (the resume adds its own). */
     static List<String> flags(String commandLine) {
         var tokens = tokens(commandLine);
-        var out = new ArrayList<String>();
         var first = 1;
         // on a Mac the command line may start with an interpreter and a script (node cli.js ...) before the flags
         if (!Os.WIN) while (first < tokens.size() && !tokens.get(first).startsWith("-")) first++;
-        for (var i = first; i < tokens.size(); i++) {
-            var t = tokens.get(i);
-            if (DROP_WITH_VALUE.contains(t)) i++;
-            else if (!DROP.contains(t)) out.add(t);
-        }
-        return out;
+        return ClaudeArgs.resumable(tokens.subList(Math.min(first, tokens.size()), tokens.size()));
     }
 
     static List<String> tokens(String s) {

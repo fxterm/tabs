@@ -57,9 +57,9 @@ public final class Control {
               events [n=20]                          the last events from the event log
               gfx                                    graphics memory: the texture pool (used, limit), the screen each live tab holds (estimate),
                                                      render errors since start and the last one. A read
-              release                                for a window that stopped drawing (render errors in gfx): when the pool is 90% full its limit
-                                                     goes up 256 MB so frames paint again; the second (cached) copy of each terminal goes; a GC.
-                                                     Ends nothing. Answers the pool before and after
+              release                                for a window that stopped drawing (render errors in gfx): while frames fail, or with the pool
+                                                     90% full, its limit goes up 256 MB so frames paint again, then a GC. Ends nothing. Answers the
+                                                     pool before and after
             Ids come from `list`; they last while Tabs runs. Windows count from 0, tabs from 0 in list order.
             """;
 
@@ -226,10 +226,20 @@ public final class Control {
             }
         });
         try {
-            return JSON.writeValueAsString(result.get(15, TimeUnit.SECONDS));
+            var out = result.get(15, TimeUnit.SECONDS);
+            if (cmd.equals("list") && out.path("ok").asBoolean()) claudes(out.path("windows"));
+            return JSON.writeValueAsString(out);
         } catch (Exception e) {
             return "{\"ok\":false,\"error\":\"timed out\"}";
         }
+    }
+
+    /** For `list`, on the socket's thread rather than the FX thread (PRP 000W): the claude in each live tab, which takes
+     *  a look at the process table and a session file per tab. Something polls `list` every minute. */
+    static void claudes(JsonNode windows) {
+        for (var w : windows) for (var n : w.path("tabs"))
+            if (n.has("pid")) ClaudeProbe.of(n.get("pid").asLong()).ifPresent(c -> ((ObjectNode) n).putObject("claude")
+                    .put("session", c.sessionId).put("status", c.status).put("name", c.name));
     }
 
     static void run(TabsApp app, JsonNode r, ObjectNode out) {
@@ -374,10 +384,7 @@ public final class Control {
                 if (t.separator) { n.put("separator", true).put("collapsed", t.collapsed).put("hideAsleep", t.hideAsleep); continue; }
                 if (w.folded(t)) n.put("folded", true);
                 n.put("folder", t.where()).put("live", t.live()).put("selected", t == w.selected()).put("color", t.color.get()).put("attention", t.attention());
-                if (t.local()) {
-                    n.put("pid", t.connector.process.pid());
-                    ClaudeProbe.of(t.connector.process.pid()).ifPresent(c -> n.putObject("claude").put("session", c.sessionId).put("status", c.status).put("name", c.name));
-                }
+                if (t.local()) n.put("pid", t.connector.process.pid());
             }
         }
         return windows;

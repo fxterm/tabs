@@ -329,7 +329,6 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         this.canvasPane.setPrefHeight(getPixelHeight());
         this.canvasPane.setPrefWidth(getPixelWidth());
         this.canvas.setFocusTraversable(true);
-        this.canvas.setCache(true);
         this.scrollBar.setOrientation(Orientation.VERTICAL);
         if (mySettingsProvider.useAntialiasing()) {
             //Important! FontSmoothingType.LCD is very slow

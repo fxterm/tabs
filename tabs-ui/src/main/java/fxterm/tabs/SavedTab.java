@@ -37,7 +37,8 @@ public final class SavedTab {
     /** claude with its flags, resuming this session. */
     List<String> claudeCommand() {
         var argv = new ArrayList<>(List.of("claude"));
-        argv.addAll(claudeArgs);
+        // filtered again here: tabs saved before PRP 000W still carry their first prompt in claudeArgs
+        argv.addAll(ClaudeArgs.resumable(claudeArgs));
         argv.addAll(List.of("--resume", claudeSessionId));
         return argv;
     }

@@ -55,6 +55,11 @@ public final class Control {
               whoami                                 run inside a tab: its id, window index, group (null when none), folder; read-only, about the caller only
               window-name [window=0] name=           name a window (empty: Window N);  window-colour [window=0] colour=#rrggbb (empty or none: no colour)
               events [n=20]                          the last events from the event log
+              gfx                                    graphics memory: the texture pool (used, limit), the screen each live tab holds (estimate),
+                                                     render errors since start and the last one. A read
+              release                                for a window that stopped drawing (render errors in gfx): when the pool is 90% full its limit
+                                                     goes up 256 MB so frames paint again; the second (cached) copy of each terminal goes; a GC.
+                                                     Ends nothing. Answers the pool before and after
             Ids come from `list`; they last while Tabs runs. Windows count from 0, tabs from 0 in list order.
             """;
 
@@ -208,8 +213,9 @@ public final class Control {
             return "{\"ok\":false,\"error\":\"not JSON\"}";
         }
         var cmd = req.path("cmd").asText();
-        if (!cmd.equals("screen") && !cmd.equals("tail") && !cmd.equals("lag")) Events.log("ctl", "request", req);
+        if (!cmd.equals("screen") && !cmd.equals("tail") && !cmd.equals("lag") && !cmd.equals("gfx")) Events.log("ctl", "request", req);
         if (cmd.equals("wait")) return Wait.run(app, req).toString();
+        if (cmd.equals("release")) return GfxView.release(app).toString();
         Platform.runLater(() -> {
             try {
                 var out = JSON.createObjectNode().put("ok", true);
@@ -285,6 +291,7 @@ public final class Control {
             case "tail" -> ScreenText.tail(tab(app, r), Math.clamp(r.path("n").asInt(40), 1, 100_000), out);
             case "screen" -> ScreenView.read(tab(app, r), r.path("since").asLong(-1), out);
             case "lag" -> LagView.read(tab(app, r), out);
+            case "gfx" -> GfxView.read(app, out);
             case "toc" -> TocView.read(tab(app, r), r.path("go").asInt(-1), r.path("profile").asText(""), out);
             case "scroll" -> {
                 var panel = live(app, r).widget.getTerminalPanel();

@@ -19,7 +19,7 @@ public final class TerminalTab {
     final BooleanProperty asleep = new SimpleBooleanProperty();
     /** Goes up whenever what the tab shows changes (the widget's model and cursor, a start, a sleep); `ctl screen` reads it. */
     final AtomicLong version = new AtomicLong();
-    final StackPane host = new StackPane();
+    StackPane host = new StackPane();
     final Options o;
     final TabbyTheme theme;
     List<String> argv;
@@ -337,7 +337,7 @@ public final class TerminalTab {
     }
 
     /** PRP 27: the terminal, with the contents panel beside it while that is open. */
-    final HBox row = new HBox();
+    HBox row = new HBox();
     TocPane toc;
     /** The TOC profile the user chose for this tab (by name); null until they do, then the automatic pick or claude-code is used. */
     String tocProfile;
@@ -374,11 +374,24 @@ public final class TerminalTab {
         if (n != null) n.requestFocus();
     }
 
+    /** PRP 000V: a new host and row in place of the old ones. JavaFX updates its render copy of a node only while the node
+     *  is on screen, so a pane emptied while hidden keeps the terminal's canvas and its GPU texture alive in that copy;
+     *  dropping the panes whole lets all of it go. A shown tab's new host takes the old one's place. */
+    void dropPanes() {
+        var old = host;
+        host = new StackPane();
+        host.setStyle(old.getStyle());
+        row = new HBox();
+        if (owner != null) owner.content.getChildren().replaceAll(n -> n == old ? host : n);
+    }
+
     void painting(boolean on) {
         if (widget != null) widget.getTerminalPanel().setPainting(on);
     }
 
     void close() {
+        if (toc != null) { toc.stop(); toc = null; }
+        dropPanes();
         if (widget != null) {
             try { widget.close(); } catch (RuntimeException ignored) { }
         }

@@ -56,6 +56,7 @@ final class DedupLog extends OutputStream {
     void endBlock() {
         var text = block.toString();
         block.setLength(0);
+        GfxView.sawLog(text);
         var now = System.currentTimeMillis();
         if (text.equals(last)) {
             count++;

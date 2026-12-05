@@ -54,6 +54,26 @@ public class ScrollTest {
         Thread.sleep(300);
     }
 
+    /** PRP 000Y: output that arrives between the user's scroll and the next frame. The view used to be anchored at that frame, on
+     *  whatever line was then at the scrolled-to row, so the flush moved it by the lines that came first (1 run in 10-20 above, at
+     *  89 -> ~200). A hidden tab is not painted, so scrolling it, flushing into it and then showing it makes the late frame certain. */
+    static void lateFrame(String command) throws Exception {
+        var id = ctl(Control.JSON.createObjectNode().put("cmd", "new").put("title", "late").put("command", command).toString()).path("id").asText();
+        for (var i = 0; i < 100 && scroll(id, "").path("history").asInt() < 50; i++) Thread.sleep(100);
+        Thread.sleep(500);
+        var other = ctl("{\"cmd\":\"list\"}").path("windows").get(0).path("tabs").get(0).path("id").asText();
+        ctl("{\"cmd\":\"select\",\"id\":\"" + other + "\"}");
+        Thread.sleep(300);
+        var held = scroll(id, ",\"by\":-15");
+        var top = held.path("top").asInt();
+        ctl("{\"cmd\":\"send\",\"id\":\"" + id + "\",\"text\":\"flush\",\"enter\":true}");
+        growsBy250(id, held.path("history").asInt());
+        ctl("{\"cmd\":\"select\",\"id\":\"" + id + "\"}");
+        Thread.sleep(600);
+        var after = scroll(id, "");
+        check(after.path("top").asInt() == top, "scrolled, then output before the next frame: the view stayed on the same line: top " + top + " -> " + after.path("top").asInt());
+    }
+
     public static void main(String[] a) throws Exception {
         if (a[0].equals("emit")) { emit(); return; }
         var jar = Path.of(a[0]).toAbsolutePath().toString();
@@ -87,6 +107,7 @@ public class ScrollTest {
             Thread.sleep(500);
             var follow = scroll(id, "");
             check(follow.path("top").asInt() == follow.path("history").asInt(), "at the bottom the view follows: top " + follow.path("top").asInt() + " history " + follow.path("history").asInt());
+            lateFrame(command);
         } finally {
             app.destroyForcibly();
             try (var s = Files.walk(home)) { s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); } catch (IOException ignored) { }

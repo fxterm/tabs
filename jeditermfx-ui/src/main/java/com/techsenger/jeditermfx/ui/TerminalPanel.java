@@ -422,7 +422,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
         });
         this.scrollBar.valueProperty().addListener((ov, oldV, newV) -> {
             this.swingClientScrollOrigin = resolveSwingScrollBarValue();
-            if (!programmaticScroll) viewAnchor.dirty = true;
+            if (!programmaticScroll) anchorNow();
             repaint();
         });
         createRepaintTimer();
@@ -1934,6 +1934,7 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
             int value = swingClientScrollOrigin;
             int historyLineCount = myTerminalTextBuffer.getHistoryLinesCount();
             int rows = myTermSize.getRows();
+            rangeHistory = historyLineCount;
             if (value == 0 && !viewAnchor.locked && (viewAnchor.dirty || viewAnchor.line == null)) {
                 viewAnchor.drop();
                 setScrollBarRangeProperties(rows, rows, -historyLineCount, rows);
@@ -1958,6 +1959,23 @@ public class TerminalPanel implements TerminalDisplay, TerminalActionProvider {
 
     /** fxterm-tabs fork (PRP 27): what the user is reading; see ViewAnchor. */
     private final ViewAnchor viewAnchor = new ViewAnchor();
+    /** fxterm-tabs fork (PRP 000Y): the history size the scroll bar was last set for, i.e. what the user last saw. */
+    private int rangeHistory;
+
+    /** fxterm-tabs fork (PRP 000Y): the user scrolled, so the line now at the top is taken at once, counted against the history the
+     *  user saw. Taken at the next frame, as before, it was whatever line output had pushed into that row in between: a reply
+     *  flushed right after a scroll moved the view by the lines that came first. At the bottom the next frame decides, as before,
+     *  that the view follows. */
+    private void anchorNow() {
+        viewAnchor.dirty = true;
+        if (swingClientScrollOrigin == 0) return;
+        myTerminalTextBuffer.lock();
+        try {
+            viewAnchor.capture(myTerminalTextBuffer, swingClientScrollOrigin - (myTerminalTextBuffer.getHistoryLinesCount() - rangeHistory));
+        } finally {
+            myTerminalTextBuffer.unlock();
+        }
+    }
     private boolean programmaticScroll;
 
     /** fxterm-tabs fork (PRP 27): hold the view where it is even at the bottom, while the program keeps printing (false: follow again). */

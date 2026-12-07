@@ -44,7 +44,10 @@ public final class RamWatch {
                 t.lastClaude = p.withArgs(ClaudeProbe.commandLines()).saved(null);
                 t.lastClaudePid = p.pid;
             });
-            if (Math.abs(bytes - t.ramBytes) >= MIN_CHANGE || !Objects.equals(cwd, t.liveCwd)) {
+            var where = t.where();
+            var moved = !where.equals(t.lastWhere);
+            t.lastWhere = where;
+            if (moved || Math.abs(bytes - t.ramBytes) >= MIN_CHANGE || !Objects.equals(cwd, t.liveCwd)) {
                 t.ramBytes = bytes;
                 t.liveCwd = cwd;
                 any = true;

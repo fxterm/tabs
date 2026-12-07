@@ -296,7 +296,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         // the name follows the tab's title by itself: a title a program rewrites ten times a second changes this one
         // label and nothing else, with no redraw of the list
         name.textProperty().unbind();
-        name.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(() -> rowName(t.shown()), t.title, t.custom));
+        name.textProperty().bind(javafx.beans.binding.Bindings.createStringBinding(() -> rowText(t), t.title, t.custom, name.widthProperty()));
         bell.show(t.attention());
         var hasGlyph = javafx.beans.binding.Bindings.createBooleanBinding(() -> glyphOf(t.shown()) == 1, t.title, t.custom);
         activity.visibleProperty().unbind();
@@ -368,6 +368,13 @@ public final class TabCell extends ListCell<TerminalTab> {
     /** Whether the title starts with a program's symbol (1) or not (0): the only thing about it the row shows. */
     static int glyphOf(String title) {
         return GLYPH.matcher(title).matches() ? 1 : 0;
+    }
+
+    /** A tab the user named, or whose program set a real title, shows that; a plain shell shows where it is (TabName). */
+    String rowText(TerminalTab t) {
+        var custom = t.custom.get();
+        var named = custom != null && !custom.isBlank();
+        return !named && TabName.isShellTitle(plain(t.title.get())) ? TabName.forWidth(t.where(), name.getWidth()) : rowName(t.shown());
     }
 
     /** The title as the row shows it: without claude's symbol, and without a leading bell or warning mark, which the row draws itself (BellMark). */

@@ -67,6 +67,8 @@ public final class TerminalTab {
     boolean hibernating;
     /** Pinned: automatic hibernation never takes it (a manual hibernate still can). */
     volatile boolean pinned;
+    /** Where the tab was last seen to be (RamWatch), so a cd redraws its row. */
+    String lastWhere;
     /** When a 10 s warning ends and the tab hibernates (0: none), and until when a cancelled tab is left alone. */
     volatile long warnUntil, snoozeUntil;
 

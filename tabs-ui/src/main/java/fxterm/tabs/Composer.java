@@ -26,7 +26,7 @@ public final class Composer extends VBox {
         this.theme = theme;
         setSpacing(4);
         setPadding(new Insets(6, 8, 6, 8));
-        setStyle("-fx-background-color: " + Ui.shade(theme.background, -10) + ";");
+        setStyle("-fx-background-color: -tabs-wash;");
     }
 
     /** The editor's colours taken from the terminal's, so the box is the terminal's own dark (or light) and not the
@@ -62,21 +62,21 @@ public final class Composer extends VBox {
      *  terminal's colours: flat, in the theme's text, a shade lighter under the mouse. */
     String barCss() {
         var fg = theme.foreground;
-        var css = ".pm-toolbar, .wr-bar { -fx-background-color: " + Ui.shade(theme.background, 6) + "; -fx-text-base-color: " + fg + "; }\n"
+        var css = ".pm-toolbar, .wr-bar { -fx-background-color: -tabs-wash; -fx-text-base-color: " + fg + "; }\n"
                 + ".pm-toolbar .button, .pm-toolbar .toggle-button, .wr-bar .button { -fx-background-color: transparent; -fx-text-fill: " + fg
                 + "; -fx-font-size: 11; -fx-padding: 2 6 2 6; -fx-background-radius: 4; -fx-cursor: hand; }\n"
-                + ".pm-toolbar .button:hover, .pm-toolbar .toggle-button:hover, .wr-bar .button:hover { -fx-background-color: " + Ui.shade(theme.background, 26) + "; }\n"
-                + ".pm-toolbar .toggle-button:selected { -fx-background-color: " + Ui.shade(theme.background, 38) + "; }\n"
+                + ".pm-toolbar .button:hover, .pm-toolbar .toggle-button:hover, .wr-bar .button:hover { -fx-background-color: rgba(128,128,128,0.24); }\n"
+                + ".pm-toolbar .toggle-button:selected { -fx-background-color: rgba(128,128,128,0.38); }\n"
                 + ".pm-toolbar .button:disabled, .wr-bar .button:disabled { -fx-opacity: 0.35; }\n"
                 + ".pm-toolbar .pm-icon, .wr-bar .pm-icon { -fx-fill: " + fg + "; }\n"
                 + ".pm-toolbar .label, .wr-bar .label { -fx-text-fill: " + fg + "; }\n"
-                + ".pm-toolbar .separator .line, .wr-bar .separator .line { -fx-border-color: " + Ui.shade(theme.background, 34) + "; }\n"
+                + ".pm-toolbar .separator .line, .wr-bar .separator .line { -fx-border-color: rgba(128,128,128,0.30); -fx-border-width: 0 0 0 1; }\n"
                 + ".pm-toolbar .split-menu-button, .pm-toolbar .menu-button { -fx-background-color: transparent; -fx-padding: 0; }\n"
-                + ".pm-toolbar .split-menu-button > .label, .pm-toolbar .menu-button > .label { -fx-text-fill: " + fg + "; }\n"
+                + ".pm-toolbar .split-menu-button > .label, .pm-toolbar .menu-button > .label { -fx-text-fill: " + fg + "; -fx-background-color: transparent; }\n"
                 + ".pm-toolbar .split-menu-button > .action-button, .pm-toolbar .split-menu-button > .arrow-button, .pm-toolbar .menu-button > .arrow-button"
                 + " { -fx-background-color: transparent; -fx-background-radius: 4; }\n"
                 + ".pm-toolbar .split-menu-button > .action-button:hover, .pm-toolbar .split-menu-button > .arrow-button:hover, .pm-toolbar .menu-button:hover"
-                + " { -fx-background-color: " + Ui.shade(theme.background, 26) + "; }\n"
+                + " { -fx-background-color: rgba(128,128,128,0.24); }\n"
                 + ".pm-toolbar .split-menu-button > .arrow-button > .arrow, .pm-toolbar .menu-button > .arrow-button > .arrow, .pm-toolbar .combo-box .arrow"
                 + " { -fx-background-color: " + fg + "; }\n"
                 + ".pm-toolbar .combo-box, .pm-toolbar .choice-box { -fx-background-color: " + Ui.shade(theme.background, 14) + "; }\n"

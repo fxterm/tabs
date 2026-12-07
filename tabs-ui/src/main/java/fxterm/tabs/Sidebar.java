@@ -6,6 +6,7 @@ import javafx.collections.ObservableList;
 import javafx.scene.control.*;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.*;
+import littlejlib.vertbar.VertBar;
 
 /** The tab list on the left. The list is only as tall as its tabs, so the + button sits right under the last one;
  *  past the window's height the list scrolls. Right-click a tab: rename, colour, close. */
@@ -29,6 +30,8 @@ public final class Sidebar {
     final VBox node;
     final HBox addButtons;
     final Toolbar toolbar;
+    /** The window's title bar, above the toolbar; null when the system draws one. */
+    final VertBar bar;
 
     Sidebar(TabsWindow app, ObservableList<TerminalTab> tabs, TabbyTheme theme) {
         this.app = app;
@@ -67,11 +70,26 @@ public final class Sidebar {
             }
             e.consume();
         });
-        toolbar = new Toolbar(app, theme);
+        bar = app.extended ? new VertBar(app.stage).title("FxTerm Tabs") : null;
+        toolbar = new Toolbar(app, theme, bar);
         node = new VBox(toolbar, list, addButtons);
         node.setStyle(Ui.sidebar(theme));
+        if (bar != null) {
+            icon();
+            // the bar reaches the window's top edge, and the empty space under + moves the window too
+            node.setStyle(Ui.sidebar(theme) + " -fx-padding: 0;");
+            node.getChildren().addFirst(bar);
+            var empty = VertBar.dragArea(new Region());
+            VBox.setVgrow(empty, Priority.ALWAYS);
+            node.getChildren().add(empty);
+        }
         node.setMinWidth(160);
         fit();
+    }
+
+    /** The title bar's icon, in the window's colour. */
+    void icon() {
+        if (bar != null) bar.icon(WindowLook.icon("icon-256.png", app.colour));
     }
 
     /** The list as tall as the rows in sight. */

@@ -10,7 +10,7 @@ import javafx.stage.*;
 public final class Ui {
 
     static String sidebar(TabbyTheme t) {
-        return "-fx-background-color: " + shade(t.background, -10) + "; -fx-control-inner-background: " + shade(t.background, -10)
+        return "-fx-background-color: -tabs-wash; -fx-control-inner-background: -tabs-wash"
                 + "; -fx-border-width: 0; -fx-background-insets: 0; -fx-padding: 4 0 0 0;";
     }
 
@@ -18,15 +18,19 @@ public final class Ui {
      *  made from the theme. */
     static String stylesheet(TabbyTheme t) {
         var side = shade(t.background, -10);
-        var css = ".split-pane > .split-pane-divider { -fx-background-color: " + side + "; -fx-padding: 0 2 0 2; }\n"
-                + ".split-pane { -fx-background-color: " + side + "; -fx-padding: 0; -fx-background-insets: 0; }\n"
-                + ".list-view, .list-view:focused { -fx-background-color: " + side + "; -fx-background-insets: 0; -fx-padding: 0; }\n"
+        // a window redefines -tabs-wash on its root (TabsWindow.wash)
+        var css = ".root { -tabs-wash: " + side + "; }\n"
+                + ".split-pane > .split-pane-divider { -fx-background-color: -tabs-wash; -fx-padding: 0 2 0 2; }\n"
+                + ".split-pane { -fx-background-color: -tabs-wash; -fx-padding: 0; -fx-background-insets: 0; }\n"
+                + ".list-view, .list-view:focused { -fx-background-color: -tabs-wash; -fx-background-insets: 0; -fx-padding: 0; }\n"
                 + ".scroll-bar { -fx-background-color: transparent; }\n"
                 + ".scroll-bar:vertical { -fx-pref-width: 12; -fx-min-width: 12; -fx-max-width: 12; -fx-padding: 0; }\n"
-                + ".scroll-bar:vertical .track { -fx-background-color: " + shade(t.background, 14) + "; -fx-background-radius: 0; -fx-background-insets: 0; }\n"
-                + ".scroll-bar .thumb { -fx-background-color: " + shade(t.background, 75) + "; -fx-background-radius: 5; -fx-background-insets: 2 2 2 2; }\n"
-                + ".scroll-bar .thumb:hover, .scroll-bar .thumb:pressed { -fx-background-color: " + shade(t.background, 110) + "; }\n"
-                + ".scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; -fx-background-color: transparent; }\n"
+                + ".scroll-bar:vertical .track { -fx-background-color: rgba(128,128,128,0.10); -fx-background-radius: 0; -fx-background-insets: 0; }\n"
+                + ".scroll-bar .thumb { -fx-background-color: rgba(128,128,128,0.50); -fx-background-radius: 5; -fx-background-insets: 2 2 2 2; }\n"
+                + ".scroll-bar .thumb:hover, .scroll-bar .thumb:pressed { -fx-background-color: rgba(128,128,128,0.75); }\n"
+                + ".scroll-bar:horizontal { -fx-pref-height: 12; -fx-padding: 0; }\n"
+                + ".scroll-bar:horizontal .track { -fx-background-color: rgba(128,128,128,0.10); -fx-background-radius: 0; -fx-background-insets: 0; }\n"
+                + ".scroll-bar .increment-button,.scroll-bar .decrement-button { -fx-padding: 0; -fx-background-color: transparent; }\n"
                 + ".scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-shape: \"\"; -fx-padding: 0; }\n"
                 + ".context-menu { -fx-background-color: " + shade(t.background, 8) + "; }\n"
                 + ".context-menu .label { -fx-text-fill: " + t.foreground + "; }\n"
@@ -42,11 +46,11 @@ public final class Ui {
                 + ".text-field:focused { -fx-background-color: " + t.colors.get(4) + ", " + shade(t.background, 12) + "; -fx-background-insets: 0, 1; }\n"
                 + ".date-picker > .arrow-button { -fx-background-color: " + shade(t.background, 18) + "; }\n"
                 // the quiet buttons of the footer, the compose box and the selection bar: a shade above the bar, a hairline edge
-                + ".tabs-button { -fx-background-color: " + shade(t.background, 14) + "; -fx-text-fill: " + mix(t.foreground, t.background, 0.15) + ";"
-                + " -fx-font-size: 11; -fx-padding: 2 9 2 9; -fx-background-radius: 5; -fx-border-color: " + shade(t.background, 30)
+                + ".tabs-button { -fx-background-color: rgba(128,128,128,0.14); -fx-text-fill: " + mix(t.foreground, t.background, 0.15) + ";"
+                + " -fx-font-size: 11; -fx-padding: 2 9 2 9; -fx-background-radius: 5; -fx-border-color: rgba(128,128,128,0.28)"
                 + "; -fx-border-radius: 5; -fx-border-width: 1; -fx-cursor: hand; }\n"
-                + ".tabs-button:hover { -fx-background-color: " + shade(t.background, 28) + "; }\n"
-                + ".tabs-button:pressed { -fx-background-color: " + shade(t.background, 38) + "; }\n"
+                + ".tabs-button:hover { -fx-background-color: rgba(128,128,128,0.28); }\n"
+                + ".tabs-button:pressed { -fx-background-color: rgba(128,128,128,0.40); }\n"
                 + ".tabs-button:disabled { -fx-opacity: 0.4; }\n"
                 + ".tabs-button.small { -fx-font-size: 10; -fx-padding: 1 6 1 6; -fx-background-radius: 4; -fx-border-radius: 4; }\n"
                 // flat buttons (the footer's actions and the toolbar's icons): no frame, a soft square on hover
@@ -56,9 +60,9 @@ public final class Ui {
                 + ".icon-button { -fx-padding: 5; }\n"
                 + ".flat-button .label { -fx-text-fill: " + mix(t.foreground, t.background, 0.2) + "; -fx-font-size: 11.5; }\n"
                 + ".flat-button .key { -fx-text-fill: " + mix(t.foreground, t.background, 0.62) + "; -fx-font-size: 10; }\n"
-                + ".flat-button:hover, .icon-button:hover { -fx-background-color: " + shade(t.background, 20) + "; }\n"
+                + ".flat-button:hover, .icon-button:hover { -fx-background-color: rgba(128,128,128,0.22); }\n"
                 + ".flat-button:hover .label { -fx-text-fill: " + t.foreground + "; }\n"
-                + ".flat-button:pressed, .icon-button:pressed { -fx-background-color: " + shade(t.background, 32) + "; }\n"
+                + ".flat-button:pressed, .icon-button:pressed { -fx-background-color: rgba(128,128,128,0.34); }\n"
                 + ".flat-button:disabled, .icon-button:disabled { -fx-opacity: 0.32; }\n"
                 + ".icon { -fx-background-color: " + mix(t.foreground, t.background, 0.38) + "; }\n";
         return "data:text/css;base64," + java.util.Base64.getEncoder().encodeToString(css.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -74,22 +78,26 @@ public final class Ui {
      *  row's edge, and rows and frame keep the standard greys. */
     static boolean fullColour;
 
+    /** A row's patch stands off the window's edge by about what the divider and the card leave on its other side. */
+    static final String ROW_PATCH = "-fx-background-insets: 1 0 1 6; -fx-border-insets: 1 0 1 6; -fx-background-radius: 8; ";
+
     static String cell(TabbyTheme t, boolean selected, String colour) {
         if (!fullColour) {
-            var bar = colour != null ? colour : selected ? frame(t, null) : "transparent";
-            var fill = selected ? frame(t, null) : shade(t.background, -10);
-            return "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + bar + "; -fx-background-color: " + fill + ";";
+            var bar = colour != null ? colour : "transparent";
+            // the selected row is a rounded patch, a shade off whatever the window's wash is
+            var fill = selected ? "rgba(128,128,128,0.28)" : "-tabs-wash";
+            return ROW_PATCH + "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + bar + "; -fx-background-color: " + fill + ";";
         }
         if (selected) {
             // the active tab is filled with the frame colour, which also borders its terminal: one shape
             var frame = frame(t, colour);
-            return "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + (colour != null ? colour : frame)
+            return ROW_PATCH + "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + (colour != null ? colour : frame)
                     + "; -fx-background-color: " + frame + ";";
         }
         var base = shade(t.background, -10);
         var bar = colour != null ? colour : "transparent";
         var fill = colour != null ? mix(base, colour, 0.16) : base;
-        return "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + bar + "; -fx-background-color: " + fill + ";";
+        return ROW_PATCH + "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + bar + "; -fx-background-color: " + fill + ";";
     }
 
     /** The amber a tab that is asking for the user wears: a warm tint over the row and a bar at its edge. Still, never
@@ -97,8 +105,8 @@ public final class Ui {
     static final String ASKING = "#f2a900";
 
     static String cellAsking(TabbyTheme t, boolean selected) {
-        var fill = selected ? frame(t, null) : mix(shade(t.background, -10), ASKING, 0.22);
-        return "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 4; -fx-border-color: " + ASKING + "; -fx-background-color: " + fill + ";";
+        var fill = selected ? frame(t, null) : ASKING + "38";
+        return ROW_PATCH + "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 4; -fx-border-color: " + ASKING + "; -fx-background-color: " + fill + ";";
     }
 
     /** The colour that joins the active tab to its terminal: the tab's own colour (toned down so white text stays
@@ -130,7 +138,7 @@ public final class Ui {
     }
 
     static String footer(TabbyTheme t) {
-        return "-fx-background-color: " + shade(t.background, -10) + "; -fx-padding: 3 10 3 10;";
+        return "-fx-background-color: -tabs-wash; -fx-padding: 3 10 3 10;";
     }
 
     static String footerText(TabbyTheme t) {

@@ -190,7 +190,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         sub.setMaxWidth(Double.MAX_VALUE);
         path.setMaxWidth(Double.MAX_VALUE);
         sepLabel.setStyle("-fx-text-fill: " + t.colors.get(4) + "; -fx-font-size: 11.5; -fx-font-weight: bold;");
-        sepLine.setStyle("-fx-background-color: " + Ui.shade(t.background, 40) + "; -fx-min-height: 1; -fx-max-height: 1; -fx-pref-height: 1;");
+        sepLine.setStyle("-fx-background-color: " + "rgba(128,128,128,0.35); -fx-min-height: 1; -fx-max-height: 1; -fx-pref-height: 1;");
         HBox.setHgrow(sepLine, Priority.ALWAYS);
         arrow.setStyle("-fx-text-fill: " + t.colors.get(4) + "; -fx-font-size: 12; -fx-min-width: 12;");
         zz.setOnMouseClicked(e -> {
@@ -251,7 +251,7 @@ public final class TabCell extends ListCell<TerminalTab> {
             var group = t.color.get() != null ? t.color.get() : side.theme.colors.get(4);
             sepLabel.setStyle("-fx-text-fill: " + group + "; -fx-font-size: 11.5; -fx-font-weight: bold;");
             arrow.setStyle("-fx-text-fill: " + group + "; -fx-font-size: 12; -fx-min-width: 12;");
-            sepLine.setStyle("-fx-background-color: " + (t.color.get() != null ? group : Ui.shade(side.theme.background, 40))
+            sepLine.setStyle("-fx-background-color: " + (t.color.get() != null ? group : "rgba(128,128,128,0.35)")
                     + "; -fx-min-height: 1; -fx-max-height: 1; -fx-pref-height: 1;");
             arrow.setText(t.collapsed ? "▸" : "▾");
             sepLabel.setText(t.shown().toUpperCase(Locale.ROOT) + (t.collapsed ? "  (" + inside + ")" : ""));
@@ -277,7 +277,7 @@ public final class TabCell extends ListCell<TerminalTab> {
             setPrefHeight(Sidebar.SEPARATOR_ROW);
             setMinHeight(Sidebar.SEPARATOR_ROW);
             setMaxHeight(Sidebar.SEPARATOR_ROW);
-            setStyle("-fx-padding: 0 6 0 8; -fx-background-color: " + Ui.shade(side.theme.background, -10) + ";");
+            setStyle("-fx-padding: 0 6 0 8; -fx-background-color: -tabs-wash;");
             return;
         }
         setPrefHeight(Sidebar.ROW);

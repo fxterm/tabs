@@ -120,7 +120,7 @@ public final class Footer extends HBox {
 
     /** A flat rounded label with a faint tint of the colour behind it (both RAM figures use it, so they sit level). */
     static String chip(String colour) {
-        return "-fx-background-color: " + Ui.mix(Ui.shade(theme.background, -10), colour, 0.16) + "; -fx-background-radius: 11;"
+        return "-fx-background-color: " + colour + "29; -fx-background-radius: 11;"
                 + " -fx-padding: 2 10 2 8; -fx-graphic-text-gap: 6; -fx-text-fill: " + Ui.mix(theme.foreground, theme.background, 0.12) + "; -fx-font-size: 11.5;";
     }
 

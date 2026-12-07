@@ -44,7 +44,7 @@ public final class TitleBar {
             var title = arena.allocateFrom(token, java.nio.charset.StandardCharsets.UTF_16LE);
             var hwnd = (MemorySegment) find.invoke(MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL, title);
             if (hwnd.address() == 0) return false;
-            apply(set, arena, hwnd, w.theme, w.colour);
+            apply(set, arena, hwnd, w.theme, w.colour, w.extended ? w.washColour() : null);
             System.err.println("fxterm-tabs: title bar of '" + w.windowLabel() + "' coloured " + w.colour);
             return true;
         } catch (Throwable e) {
@@ -55,11 +55,13 @@ public final class TitleBar {
         }
     }
 
-    static void apply(MethodHandle set, Arena arena, MemorySegment hwnd, TabbyTheme theme, String colour) throws Throwable {
+    static void apply(MethodHandle set, Arena arena, MemorySegment hwnd, TabbyTheme theme, String colour, String wash) throws Throwable {
         var caption = colour == null ? theme.background : Ui.mix(theme.background, colour, 0.5);
         var text = colour == null ? theme.foreground : Ui.textOn(caption);
-        var border = colour == null ? theme.background : colour;
-        for (var a : new int[][] {{DARK_MODE, 1}, {CAPTION_COLOR, colorref(caption)}, {TEXT_COLOR, colorref(text)}, {BORDER_COLOR, colorref(border)}}) {
+        var border = wash != null ? wash : colour == null ? theme.background : colour;
+        // an extended window has no caption of the system's to paint; its edge and dark mode remain
+        var all = new int[][] {{DARK_MODE, 1}, {BORDER_COLOR, colorref(border)}, {CAPTION_COLOR, colorref(caption)}, {TEXT_COLOR, colorref(text)}};
+        for (var a : Arrays.copyOf(all, wash != null ? 2 : all.length)) {
             var v = arena.allocate(ValueLayout.JAVA_INT);
             v.set(ValueLayout.JAVA_INT, 0, a[1]);
             var hr = (int) set.invoke(hwnd, a[0], v, 4);

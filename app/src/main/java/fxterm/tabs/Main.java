@@ -1,6 +1,7 @@
 package fxterm.tabs;
 
 import module java.base;
+import littlejlib.vertbar.VertBar;
 
 /** Plain holder: JavaFX refuses to launch from a shaded jar when main lives on the Application.
  *  `fxterm-tabs open [--group label] [dir]` / `fxterm-tabs run [--group label] <command...>` / no arguments go to an already running window if there is one
@@ -11,6 +12,7 @@ public final class Main {
     static final long MAX_LOG = 10L << 20;
 
     public static void main(String[] args) throws IOException {
+        VertBar.prepare();
         var list = List.of(WinArgs.of(args));
         // `fxterm-tabs ctl ...` talks to the running Tabs and prints its JSON reply (see Control)
         if (!list.isEmpty() && list.getFirst().equals("ctl")) System.exit(Control.client(list.subList(1, list.size())));

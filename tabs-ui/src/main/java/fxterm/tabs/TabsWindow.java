@@ -33,6 +33,9 @@ public final class TabsWindow {
     final Composer composer;
     final Scene scene;
     boolean moving;
+    /** True when the sidebar's top row is the window's title bar. Not for an offscreen test window, nor on a stage an
+     *  embedding app made (it may be shown already, and JavaFX's preview switch is that app's to set). */
+    final boolean extended;
     /** What the user called this window (null: none, it is "Window N"), and its colour: the colour of its title bar,
      *  its border and its taskbar icon (null: no colour, the plain look). */
     String name, colour;
@@ -47,6 +50,8 @@ public final class TabsWindow {
         soon.setOnFinished(e -> refresh());
         // a tab added or taken away here renumbers the windows after this one
         tabs.addListener((ListChangeListener<TerminalTab>) c -> app.windows.forEach(TabsWindow::refreshSoon));
+        extended = !options.offscreen && !app.embedded;
+        if (extended) stage.initStyle(StageStyle.EXTENDED);
         footer = new Footer(this, theme);
         composer = new Composer(this, theme);
         sidebar = new Sidebar(this, tabs, theme);
@@ -66,6 +71,7 @@ public final class TabsWindow {
         stage.iconifiedProperty().addListener((ov, was, now) -> paint());
         scene = new Scene(layout(), ws.width, ws.height);
         scene.getStylesheets().add(Ui.stylesheet(theme));
+        wash();
         // JavaFX sets the title bar dark or light from this itself, overriding any DWM call made without it
         scene.getPreferences().setColorScheme(theme.dark() ? javafx.application.ColorScheme.DARK : javafx.application.ColorScheme.LIGHT);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::keys);
@@ -134,6 +140,8 @@ public final class TabsWindow {
      *  choice is saved at once (a crash must not lose it). */
     void look() {
         stage.getIcons().setAll(WindowLook.icon("icon-256.png", colour), WindowLook.icon("icon-32.png", colour));
+        wash();
+        sidebar.icon();
         sidebar.toolbar.look();
         refresh();
         TitleBar.paintSoon(this);
@@ -148,14 +156,55 @@ public final class TabsWindow {
     /** The tab list and the terminal side by side with a draggable divider; the list keeps its width when the window
      *  is resized. */
     BorderPane layout() {
-        split.getItems().setAll(sidebar.node, content);
+        split.getItems().setAll(sidebar.node, extended ? card() : content);
         SplitPane.setResizableWithParent(sidebar.node, false);
-        split.setStyle("-fx-background-color: " + Ui.shade(theme.background, -10) + "; -fx-padding: 0; -fx-box-border: transparent;");
+        split.setStyle("-fx-background-color: -tabs-wash; -fx-padding: 0; -fx-box-border: transparent;");
+        // nothing may ask for more than the window has: what overflows paints over the window's border
+        split.setMinWidth(0);
+        content.setMinWidth(0);
+        bottom.setMinWidth(0);
+        var cut = new javafx.scene.shape.Rectangle();
+        cut.widthProperty().bind(bottom.widthProperty());
+        cut.heightProperty().bind(bottom.heightProperty());
+        bottom.setClip(cut);
         var root = new BorderPane(split);
         bottom.getChildren().setAll(footer);
         root.setBottom(bottom);
         return root;
     }
+
+    /** The colour behind everything around the terminal: a little of the window's colour in the sidebar's dark. */
+    String washColour() {
+        var side = Ui.shade(theme.background, -10);
+        return extended && colour != null ? Ui.mix(side, colour, 0.15) : side;
+    }
+
+    void wash() {
+        scene.getRoot().setStyle("-tabs-wash: " + washColour() + "; -fx-background-color: -tabs-wash;");
+    }
+
+    /** The terminal as a rounded card in the wash. Only this gives up room to the frame, so the title bar's icon, title
+     *  and buttons never move. The corners are painted over, not clipped: a rounded clip would redraw the whole
+     *  terminal through a texture of its own. */
+    StackPane card() {
+        var card = new StackPane(content);
+        card.setMinWidth(0);
+        card.setPadding(new javafx.geometry.Insets(CARD_TOP, CARD_RIGHT, CARD_BOTTOM, CARD_LEFT));
+        var at = new javafx.geometry.Pos[] {javafx.geometry.Pos.TOP_LEFT, javafx.geometry.Pos.TOP_RIGHT,
+                javafx.geometry.Pos.BOTTOM_RIGHT, javafx.geometry.Pos.BOTTOM_LEFT};
+        for (var i = 0; i < at.length; i++) {
+            var corner = new javafx.scene.shape.SVGPath();
+            corner.setContent("M0 0 H10 A10 10 0 0 0 0 10 Z");
+            corner.setRotate(90 * i);
+            corner.setStyle("-fx-fill: -tabs-wash;");
+            corner.setMouseTransparent(true);
+            StackPane.setAlignment(corner, at[i]);
+            card.getChildren().add(corner);
+        }
+        return card;
+    }
+
+    static final double CARD_TOP = 6, CARD_RIGHT = 6, CARD_BOTTOM = 4, CARD_LEFT = 2;
 
     double sidebarWidth() {
         return sidebar.node.getWidth();
@@ -554,11 +603,12 @@ public final class TabsWindow {
             sidebar.fit();
             list.refresh();
         }
-        // the terminal's border and the divider take the active tab's colour, so tab and terminal read as one
-        var frame = Ui.frame(theme, colourOf(t));
+        // with the system's title bar, the terminal's border and the divider take the active tab's colour; in the card
+        // layout there is neither
+        var frame = extended ? "-tabs-wash" : Ui.frame(theme, colourOf(t));
         if (!frame.equals(lastFrame)) {
             lastFrame = frame;
-            content.setStyle("-fx-border-color: " + frame + "; -fx-border-width: " + Ui.FRAME + " " + Ui.FRAME + " " + Ui.FRAME + " 0;"
+            content.setStyle(extended ? "-fx-padding: 4; -fx-background-color: " + theme.background + ";" : "-fx-border-color: " + frame + "; -fx-border-width: " + Ui.FRAME + " " + Ui.FRAME + " " + Ui.FRAME + " 0;"
                     + " -fx-background-color: " + theme.background + ";");
             split.lookupAll(".split-pane-divider").forEach(d -> d.setStyle("-fx-background-color: " + frame + "; -fx-background-insets: 0; -fx-border-width: 0; -fx-padding: 0 "
                     + (Ui.FRAME / 2.0) + " 0 " + (Ui.FRAME / 2.0) + ";"));

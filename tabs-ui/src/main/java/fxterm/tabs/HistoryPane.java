@@ -65,7 +65,9 @@ public final class HistoryPane extends VBox {
         preview.setEditable(false);
         preview.setWrapText(false);
         preview.setStyle("-fx-control-inner-background: " + Ui.shade(theme.background, 4) + "; -fx-text-fill: " + theme.foreground + ";"
-                + " -fx-font-family: '" + win.options.family + "'; -fx-font-size: 13; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
+                + " -fx-font-family: '" + win.options.family + "'; -fx-font-size: 13; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;"
+                // the box's own edge and what lies under its scroll bars, which are light unless said
+                + " -fx-background-color: " + Ui.shade(theme.background, 4) + "; -fx-text-box-border: transparent;");
         resume = Footer.button("Resume  Enter", theme.colors.get(4), "Open it again in a new tab: claude --resume with its flags, or its shell, in its folder", this::resume);
         copyText = Footer.button("Copy text", "#4a4a4a", "Copy the saved text", () -> { var e = chosen(); if (e != null) win.copy(text(e)); });
         copyCommand = Footer.button("Copy command", "#4a4a4a", "Copy the line that resumes it in any cmd window",

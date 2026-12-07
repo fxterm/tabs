@@ -44,6 +44,7 @@
         <pty4j.version>0.12.25</pty4j.version>
         <javafx.version>26.0.2</javafx.version>
         <prosefx.version>0.1.0</prosefx.version>
+        <vertbar.version>0.1</vertbar.version>
         <slf4j.version>2.0.18</slf4j.version>
         <jackson.version>2.21.2</jackson.version>
     </properties>
@@ -93,6 +94,9 @@
             <dependency>
                 <!-- the speech libraries need Kotlin 2 (kotlin.uuid); jeditermfx-core asks for 1.9, which the standard library's compatibility covers -->
                 <groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-stdlib</artifactId><version>2.3.10</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.littlejlib</groupId><artifactId>littlejlib-vertbar</artifactId><version>${vertbar.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>${slf4j.version}</version>

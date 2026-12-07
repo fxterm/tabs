@@ -4,10 +4,12 @@ import module java.base;
 import javafx.geometry.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import littlejlib.vertbar.VertBar;
 
 /** The row above the tab list: History, the window's colour, the window's name, Restore all (the sun) and Settings
  *  (the gear). Flat icons; the colour comes in when the mouse is over one. Beside them the window's name, in the
- *  window's colour, and a bar of that colour along the top of the row, so a window can be told from another. */
+ *  window's colour, and a wash of that colour behind everything around the terminal (see TabsWindow.wash; without the
+ *  title bar, a line along the top of this row), so a window can be told from another. */
 final class Toolbar extends HBox {
 
     static final double ICON = 17;
@@ -17,8 +19,10 @@ final class Toolbar extends HBox {
     final Button history, colour, rename, restoreAll, settings;
     final javafx.scene.layout.Region colourIcon;
     final Label name = new Label();
+    final VertBar bar;
 
-    Toolbar(TabsWindow win, TabbyTheme theme) {
+    Toolbar(TabsWindow win, TabbyTheme theme, VertBar bar) {
+        this.bar = bar;
         this.win = win;
         this.theme = theme;
         var dim = Ui.mix(theme.foreground, theme.background, 0.38);
@@ -56,9 +60,12 @@ final class Toolbar extends HBox {
         colourIcon.setStyle("-fx-background-color: " + c + ";");
         name.setText(win.windowLabel());
         name.setStyle("-fx-text-fill: " + c + "; -fx-font-size: 11.5; -fx-font-weight: bold; -fx-padding: 0 0 0 8; -fx-opacity: 0.95;");
-        var bar = win.colour == null ? "transparent" : c;
-        setStyle("-fx-background-color: " + Ui.shade(theme.background, -10) + "; -fx-padding: 3 6 3 4; -fx-border-color: " + bar
-                + " transparent transparent transparent; -fx-border-width: 3 0 0 0;");
+        var line = win.colour == null ? "transparent" : c;
+        var back = "-fx-background-color: -tabs-wash;";
+        var top = " -fx-border-color: " + line + " transparent transparent transparent; -fx-border-width: 3 0 0 0;";
+        setStyle(back + " -fx-padding: 3 6 3 4;" + (bar == null ? top : ""));
+        if (bar == null) return;
+        bar.setStyle(back + " -vertbar-fg: " + theme.foreground + ";");
     }
 
     /** Restore all is for this window's sleeping tabs: dimmed when there are none. */

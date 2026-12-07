@@ -17,6 +17,7 @@ public final class TabCell extends ListCell<TerminalTab> {
     static final javafx.scene.image.Image SLEEPING = new javafx.scene.image.Image(TabCell.class.getResourceAsStream("asleep.png"));
     final javafx.scene.image.ImageView moon = new javafx.scene.image.ImageView(SLEEPING);
     final Label number = new Label(), name = new Label(), sub = new Label(), path = new Label(), state = new Label();
+    final Label tail = new Label();
     final Button sleepNow = new Button("Zz");
     /** On a sleeping tab, hovering its grey moon shows this yellow sun: one click wakes the tab. */
     final Button wakeNow = new Button("☀");
@@ -43,7 +44,8 @@ public final class TabCell extends ListCell<TerminalTab> {
         // shown as text: its frames differ in width and baseline and the name beside it twitched. A drawn mark of
         // one fixed size stands in for it (see ActivityMark).
         HBox.setHgrow(name, Priority.ALWAYS);
-        var nameRow = new HBox(4, activity, bell, name);
+        tail.setMinWidth(Region.USE_PREF_SIZE);
+        var nameRow = new HBox(4, activity, bell, name, tail);
         nameRow.setAlignment(Pos.CENTER_LEFT);
         var text = new VBox(-1, nameRow, sub, path);
         textBox = text;
@@ -73,7 +75,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         mark.setOnMouseEntered(e -> {
             var tab = getItem();
             if (tab == null || tab.separator) return;
-            sleepNow.setVisible(tab.live() && !tab.hibernating);
+            sleepNow.setVisible(tab.live() && !tab.hibernating && !tab.pinned);
             wakeNow.setVisible(!tab.live());
             state.setVisible(false);
         });
@@ -309,6 +311,11 @@ public final class TabCell extends ListCell<TerminalTab> {
             state.setGraphic(null);
             state.setText("Zz…");
             state.setStyle("-fx-background-color: " + side.theme.colors.get(6) + "; " + ramStyle + " -fx-padding: 0 3 0 3; -fx-background-radius: 3;");
+        } else if (t.live() && t.pinned) {
+            // a pinned tab never sleeps by itself, so the pin takes the moon's place; its RAM moves to the title line
+            state.setGraphic(null);
+            state.setText("📌");
+            state.setStyle("-fx-font-size: 14; -fx-text-fill: #ffffff; -fx-font-family: 'Segoe UI Emoji';");
         } else if (t.live()) {
             state.setGraphic(null);
             state.setText(t.ramBytes > 0 ? shortMb(t.ramBytes) : "");
@@ -319,8 +326,11 @@ public final class TabCell extends ListCell<TerminalTab> {
             state.setStyle("");
             state.setGraphic(moon);
         }
+        var left = t.warnLeft();
+        tail.setText(left > 0 ? "⏳ " + left : t.live() && t.pinned && t.ramBytes > 0 ? shortMb(t.ramBytes) : "");
+        tail.setStyle(left > 0 ? "-fx-text-fill: #d9822b; -fx-font-weight: bold; -fx-font-size: 11.5;" : "-fx-opacity: 0.65; -fx-font-size: 10.5;");
         var ram = t.live() ? Mem.mb(t.ramBytes) : "asleep";
-        tip.setText(plain(t.shown()) + "\n" + where + "\n" + (t.live() ? "RAM: " + ram + " (shell and the program it runs)" : "Asleep: no process; Enter restores it"));
+        tip.setText(plain(t.shown()) + "\n" + where + "\n" + (t.live() ? "RAM: " + ram + " (shell and the program it runs)" + (t.pinned ? "\nPinned: never hibernated automatically" : "") + (left > 0 ? "\nHibernating in " + left + " s: select this tab to cancel" : "") : "Asleep: no process; Enter restores it"));
         setTooltip(tip);
         setContextMenu(null);
         setGraphic(row);

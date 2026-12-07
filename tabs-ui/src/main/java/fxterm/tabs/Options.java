@@ -5,7 +5,7 @@ import module java.base;
 /** Command line, all "--name value" pairs. Flat on purpose: this is an experiment.
  *  Terminal: --tabs N --shell CMD --scrollback N --font N (default: Tabby's) --family F --fps N --theme tabby|builtin
  *  Session: --restore true|false (reopen the last session's tabs asleep) --state FILE (session file) --cwd DIR (for new tabs) --quit-after MS (tests) --wake-all true (start every restored tab now)
- *  Sleep: --hibernate-free-mb N (0 = never; sleep idle hidden claude tabs when free RAM is below this) --hibernate-idle-min N
+ *  Sleep: --hibernate-free-mb N (0 = never; overrides settings.json: sleep idle hidden claude tabs when free RAM is below this) --hibernate-idle-min N
  *  Look: --tab-fill strip|full (a tab's colour as the strip at its edge only, the default, or filling the row and
  *  the frame round the terminal)
  *  Window: --offscreen true (unattended tests: off the visible desktop and out of the taskbar) --snapshot FILE.png --snapshot-wait MS
@@ -13,10 +13,11 @@ import module java.base;
  *         --bench-prompt TEXT (typed and sent first) --bench-prompt-wait MS --bench-dump FILE (buffer text at the end) */
 public final class Options {
 
-    int tabs = 1, scrollback = 5000, fps = 30, bench = 0, hibernateFreeMb = 2048, hibernateIdleMin = 30;
+    int tabs = 1, scrollback = 5000, fps = 30, bench = 0;
+    Integer hibernateFreeMb, hibernateIdleMin;
     long benchWait = 20_000, benchGap = 150, benchPromptWait = 3_000, snapshotWait = 8_000, quitAfter = 0;
     double font = 0;
-    boolean offscreen, benchExit, restore = true, wakeAll, testKeys, testWake, testWakeAll, testMenu, testCompose, testWindows, testSeparators, testOrder, testCloseAsleep, testEsc, serve, checkUpdates, testRead, testRunning;
+    boolean offscreen, benchExit, restore = true, wakeAll, testKeys, testWake, testWakeAll, testMenu, testCompose, testWindows, testSeparators, testOrder, testCloseAsleep, testEsc, serve, checkUpdates, testRead, testRunning, testHibernation;
     String shell = Os.shell(), family = Os.family(), theme = Os.MAC ? "vscode" : "tabby", benchLabel = "run", benchOut, benchPrompt, benchDump, state, snapshot, cwd, testLook, testHistory, testFont, testSelect, demo, tabFill = "strip";
 
     static Options parse(List<String> args) {
@@ -66,6 +67,7 @@ public final class Options {
                 case "--test-esc" -> o.testEsc = Boolean.parseBoolean(v);
                 case "--serve" -> o.serve = Boolean.parseBoolean(v);
                 case "--test-read" -> o.testRead = Boolean.parseBoolean(v);
+                case "--test-hibernation" -> o.testHibernation = Boolean.parseBoolean(v);
                 case "--test-running" -> o.testRunning = Boolean.parseBoolean(v);
                 case "--check-updates" -> o.checkUpdates = Boolean.parseBoolean(v);
                 case "--quit-after" -> o.quitAfter = Long.parseLong(v);

@@ -4,26 +4,30 @@ import module java.base;
 import java.lang.management.ManagementFactory;
 import javafx.application.Platform;
 
-/** Puts tabs to sleep when RAM runs short, like a browser's tab hibernation. Once a minute: if free physical memory
- *  is under --hibernate-free-mb, the hidden live tab whose claude has been idle longest (and at least
- *  --hibernate-idle-min) goes to sleep. One tab per minute at most; busy sessions and plain shells are never touched. */
+/** Puts idle Claude tabs to sleep, like a browser's tab hibernation, only when Settings say so (off by default).
+ *  Once a minute it picks the hidden live tab whose claude has been idle longest (at least idleMin), never a pinned one,
+ *  never one that was just cancelled, and only when RAM is short if that is asked for. With a warning set the tab first
+ *  shows a countdown (TerminalTab.warnUntil) in its row; selecting the tab, Cancel or Pin ends it. One tab at a time. */
 public final class Hibernator {
 
     final Supplier<List<TerminalTab>> hidden;
     final Options o;
     final Consumer<SavedTab> slept;
+    final Runnable refresh;
+    long lastCheck;
+    TerminalTab warned;
 
-    Hibernator(Supplier<List<TerminalTab>> hidden, Options o, Consumer<SavedTab> slept) {
+    Hibernator(Supplier<List<TerminalTab>> hidden, Options o, Consumer<SavedTab> slept, Runnable refresh) {
         this.hidden = hidden;
         this.o = o;
         this.slept = slept;
+        this.refresh = refresh;
     }
 
     void start() {
-        if (o.hibernateFreeMb <= 0) return;
         Thread.ofPlatform().daemon().name("hibernator").start(() -> {
             while (true) {
-                try { Thread.sleep(60_000); } catch (InterruptedException e) { return; }
+                try { Thread.sleep(1_000); } catch (InterruptedException e) { return; }
                 try { tick(); } catch (RuntimeException e) { System.err.println("fxterm-tabs: hibernator: " + e); }
             }
         });
@@ -36,23 +40,60 @@ public final class Hibernator {
     }
 
     void tick() {
-        if (freeMb() >= o.hibernateFreeMb) return;
+        var s = Settings.effective(o);
+        var now = System.currentTimeMillis();
+        if (warned != null) { step(s, now); return; }
+        if (!s.autoHibernate || now - lastCheck < 60_000) return;
+        lastCheck = now;
+        if (s.onlyWhenRamShort && freeMb() >= s.ramShortMb) return;
+        pick(s, now, null).ifPresent(c -> {
+            if (s.warnSeconds <= 0) { go(c.tab(), c.claude()); return; }
+            c.tab().warnUntil = now + s.warnSeconds * 1000L;
+            warned = c.tab();
+            refresh.run();
+        });
+    }
+
+    /** One second of a countdown: ended by the user, still valid, or due. */
+    void step(Settings s, long now) {
+        var t = warned;
+        var wanted = s.autoHibernate && t.warnUntil != 0;
+        if (wanted && now < t.warnUntil && hiddenNow().contains(t) && !t.pinned) { Platform.runLater(refresh); return; }
+        var due = wanted && now >= t.warnUntil;
+        var again = due ? pick(s, now, t) : Optional.<Candidate>empty();
+        warned = null;
+        t.warnUntil = 0;
+        if (again.isPresent()) go(t, again.get().claude());
+        else {
+            t.snoozeUntil = now + s.idleMin * 60_000L;
+            Platform.runLater(refresh);
+        }
+    }
+
+    record Candidate(TerminalTab tab, ClaudeProbe claude) { }
+
+    List<TerminalTab> hiddenNow() {
         var tabs = new CompletableFuture<List<TerminalTab>>();
-        Platform.runLater(() -> tabs.complete(hidden.get()));
-        var cutoff = System.currentTimeMillis() - o.hibernateIdleMin * 60_000L;
-        record Candidate(TerminalTab tab, ClaudeProbe claude) { }
-        tabs.join().stream()
-                .filter(t -> t.connector != null)
+        Platform.runLater(() -> tabs.complete(List.copyOf(hidden.get())));
+        return tabs.join();
+    }
+
+    Optional<Candidate> pick(Settings s, long now, TerminalTab only) {
+        var cutoff = now - s.idleMin * 60_000L;
+        return hiddenNow().stream()
+                .filter(t -> t.connector != null && !t.pinned && t.snoozeUntil <= now && (only == null || t == only))
                 .flatMap(t -> ClaudeProbe.of(t.connector.process.pid()).map(c -> new Candidate(t, c)).stream())
                 .filter(c -> c.claude().idle() && c.claude().statusUpdatedAt < cutoff)
-                .min(Comparator.comparingLong(c -> c.claude().statusUpdatedAt))
-                .ifPresent(c -> {
-                    var saved = c.tab().decorate(c.claude().withArgs(ClaudeProbe.commandLines()).saved(c.tab().title.get()));
-                    Platform.runLater(() -> {
-                        if (!c.tab().live()) return;
-                        slept.accept(saved);
-                        c.tab().sleep(saved);
-                    });
-                });
+                .min(Comparator.comparingLong(c -> c.claude().statusUpdatedAt));
+    }
+
+    void go(TerminalTab tab, ClaudeProbe claude) {
+        var saved = tab.decorate(claude.withArgs(ClaudeProbe.commandLines()).saved(tab.title.get()));
+        Platform.runLater(() -> {
+            if (!tab.live() || tab.pinned) return;
+            slept.accept(saved);
+            tab.sleep(saved);
+            refresh.run();
+        });
     }
 }

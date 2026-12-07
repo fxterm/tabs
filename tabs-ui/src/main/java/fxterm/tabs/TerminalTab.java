@@ -65,6 +65,22 @@ public final class TerminalTab {
 
     /** Hibernate was asked for and is being saved (reading claude's flags can take seconds on a loaded machine). */
     boolean hibernating;
+    /** Pinned: automatic hibernation never takes it (a manual hibernate still can). */
+    volatile boolean pinned;
+    /** When a 10 s warning ends and the tab hibernates (0: none), and until when a cancelled tab is left alone. */
+    volatile long warnUntil, snoozeUntil;
+
+    /** Seconds left of the hibernation warning, 0 when there is none. */
+    int warnLeft() {
+        var w = warnUntil;
+        return w == 0 ? 0 : (int) Math.max(1, (w - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    /** Ends a warning (or declines one to come) and leaves the tab alone for a while. */
+    void cancelWarning(long snoozeMs) {
+        warnUntil = 0;
+        snoozeUntil = System.currentTimeMillis() + snoozeMs;
+    }
     /** Restored from a tab that was the shown one when Tabs closed. */
     boolean wasSelected;
     /** The window holding it now; changes when the tab is moved to another window. */
@@ -122,6 +138,7 @@ public final class TerminalTab {
         var restoredSelected = s.selected;
         var t = new TerminalTab(o, theme, s.command(), s.cwd);
         t.custom.set(s.customTitle);
+        t.pinned = s.pinned;
         t.color.set(s.color);
         t.sleep(s);
         t.wasSelected = restoredSelected;
@@ -137,6 +154,7 @@ public final class TerminalTab {
     /** Adds what the user chose for this tab (name, colour) to its saved form. */
     SavedTab decorate(SavedTab s) {
         s.customTitle = custom.get();
+        s.pinned = pinned;
         s.color = color.get();
         var text = screenText();
         if (text != null) s.screen = text;

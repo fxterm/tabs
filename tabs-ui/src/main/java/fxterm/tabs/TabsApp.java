@@ -67,6 +67,7 @@ public final class TabsApp extends Application {
         // a test run (off-screen or its own state file) neither reads nor writes the user's saved size
         FontSize.init(options.font > 0 ? options.font : theme.fontSize, !options.offscreen && options.state == null);
         DefaultFolder.init(!options.offscreen && options.state == null);
+        Settings.init(!options.offscreen && options.state == null);
         store = new SessionStore(options);
         history = new History(options);
         var states = options.offscreen || options.state != null ? List.of(new WindowState()) : WindowState.loadAll();
@@ -92,7 +93,7 @@ public final class TabsApp extends Application {
         // a test window that stands in for the user's one (--serve true) also listens where a launch looks for the running window
         if (options.state != null && options.serve) Control.serve(this, null);
         IdleTrim.start();
-        new Hibernator(this::hidden, options, s -> history.record(s, "hibernated")).start();
+        new Hibernator(this::hidden, options, s -> history.record(s, "hibernated"), this::refreshAll).start();
         ram = new RamWatch(this::allTabs, this::refreshAll);
         ram.start();
         reader.changed = () -> windows.forEach(w -> w.footer.reading(reader));

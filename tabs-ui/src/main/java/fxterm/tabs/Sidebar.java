@@ -111,6 +111,11 @@ public final class Sidebar {
         duplicate.setOnAction(e -> app.duplicate(t));
         var sleep = new MenuItem(t.live() ? "Hibernate" : "Restore");
         sleep.setOnAction(e -> { if (t.live()) app.hibernate(t); else t.wake.run(); });
+        var pin = new MenuItem(t.pinned ? "📌 Unpin (may hibernate automatically)" : "📌 Pin (never auto-hibernate)");
+        pin.setOnAction(e -> { t.pinned = !t.pinned; if (t.pinned) t.cancelWarning(0); app.app.refreshAll(); });
+        var cancelWarn = new MenuItem("Cancel the hibernation warning");
+        cancelWarn.setOnAction(e -> { t.cancelWarning(Settings.cur.idleMin * 60_000L); app.app.refreshAll(); });
+        cancelWarn.setVisible(t.warnLeft() > 0);
         var close = new MenuItem("Close tab");
         close.setOnAction(e -> app.closeTabs(List.of(t)));
         var i = app.tabs.indexOf(t);
@@ -152,7 +157,7 @@ public final class Sidebar {
         var group = new MenuItem("Insert separator above…");
         group.setOnAction(e -> app.insertSeparator(t));
         icon(group, "\u2014");
-        return new ContextMenu(copyDir, copyCmd, new SeparatorMenuItem(), rename, colour, duplicate, sleep, moveTo, group,
+        return new ContextMenu(copyDir, copyCmd, new SeparatorMenuItem(), rename, colour, duplicate, pin, cancelWarn, sleep, moveTo, group,
                 new SeparatorMenuItem(), close, above, below, others);
     }
 

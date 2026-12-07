@@ -77,7 +77,8 @@ final class WindowMenus {
         var app = w.app;
         var colour = new Menu("Window colour");
         colour.getItems().setAll(colours(w).getItems());
-        var menu = new ContextMenu(item("Name this window…", () -> rename(w)),
+        var menu = new ContextMenu(item("Hibernation settings…", () -> SettingsWindow.show(w)), new SeparatorMenuItem(),
+                item("Name this window…", () -> rename(w)),
                 item("Default name (Window N)" + (w.name == null ? "   ✓" : ""), () -> { w.name = null; w.look(); w.focusSoon(); }),
                 colour, new SeparatorMenuItem(),
                 item("Default folder for new tabs…", () -> defaultFolder(w)), new SeparatorMenuItem(),

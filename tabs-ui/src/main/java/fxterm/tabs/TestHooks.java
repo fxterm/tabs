@@ -76,6 +76,22 @@ public final class TestHooks {
         });
         // what closing asks about: a bare shell (nothing), a shell running a program (ping), a sleeping tab (nothing); then the
         // hover on a sleeping tab's moon, and the update answer
+        // PRP 10: tab 1 pinned, tab 2 shows a 7 s warning; the settings window open. Pictures: <snapshot>.rows.png and .settings.png
+        if (o.testHibernation) Thread.ofPlatform().daemon().start(() -> {
+            Bench.sleep(2500);
+            Platform.runLater(() -> {
+                app.tabs.get(0).pinned = true;
+                app.tabs.get(1).warnUntil = System.currentTimeMillis() + 7000;
+                Settings.cur.autoHibernate = true;
+                app.app.refreshAll();
+                SettingsWindow.show(app);
+            });
+            Bench.sleep(1500);
+            Platform.runLater(() -> {
+                Snapshot.write(scene, o.snapshot.replace(".png", ".rows.png"));
+                Snapshot.write(SettingsWindow.open.getScene(), o.snapshot.replace(".png", ".settings.png"));
+            });
+        });
         if (o.testRunning) Thread.ofPlatform().daemon().start(() -> {
             Bench.sleep(2500);
             Platform.runLater(() -> {

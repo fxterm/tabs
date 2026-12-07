@@ -1,7 +1,7 @@
 package fxterm.tabs;
 
 import module java.base;
-import com.pty4j.*;
+import fxterm.pty4jffm.*;
 import com.techsenger.jeditermfx.core.TtyConnector;
 import com.techsenger.jeditermfx.core.util.TermSize;
 

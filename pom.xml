@@ -41,7 +41,7 @@
         <jeditermfx.version>1.1.0</jeditermfx.version>
         <javafx.classifier>win</javafx.classifier>
         <shade.name>fxterm-tabs</shade.name>
-        <pty4j.version>0.12.25</pty4j.version>
+        <pty4jffm.version>0.1.0</pty4jffm.version>
         <javafx.version>26.0.2</javafx.version>
         <prosefx.version>0.1.0</prosefx.version>
         <vertbar.version>0.1</vertbar.version>
@@ -69,7 +69,7 @@
                 <exclusions><exclusion><groupId>org.openjfx</groupId><artifactId>*</artifactId></exclusion></exclusions>
             </dependency>
             <dependency>
-                <groupId>org.jetbrains.pty4j</groupId><artifactId>pty4j</artifactId><version>${pty4j.version}</version>
+                <groupId>io.github.fxterm</groupId><artifactId>fxterm-pty4jffm</artifactId><version>${pty4jffm.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.openjfx</groupId><artifactId>javafx-base</artifactId><version>${javafx.version}</version><classifier>${javafx.classifier}</classifier>

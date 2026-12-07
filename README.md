@@ -6,11 +6,15 @@ Full name **FxTerminalTabs**; we simply call it **Tabs**. The project and its fi
 
 A terminal for Windows and macOS with vertical tabs, made for long sessions with AI coding agents such as Claude Code. Tabs sleep and wake like a browser's, every session can be found again in History, and several windows share one process. An idle window uses a few tens of MB.
 
-Status: 0.1, early releases. Windows is the main platform; macOS (Apple silicon and Intel) is new in 0.1.4 and tested far less.
+Status: 0.3, early releases. Windows is the main platform; macOS (Apple silicon and Intel) is new in 0.1.4 and tested far less.
 
-![Tabs with two groups of tabs; Claude Code has just answered a question about a small Java project](docs/screenshots/main.png)
+![Tabs with two groups of tabs, the title bar at the top of the list, and a blue wash around the terminal](docs/screenshots/main.png)
 
 ## What it does, with examples
+
+### The title bar is at the top of the tab list
+
+There is no title strip across the window, so the terminal gets the full height. The icon, the name and the minimise, maximise and close buttons sit at the top of the tab list (on a Mac they are drawn as the coloured lights, in the same places, and green maximises). Drag the window by that row or by the empty space under "+"; double-click maximises, and the Windows 11 snap layouts work on the maximise button. In a narrow list the name hides. The row comes from [vertbar](https://github.com/littlejlib/vertbar). A host that embeds the Tabs window keeps the system's title bar.
 
 ### Vertical tabs, grouped
 
@@ -18,7 +22,7 @@ Each tab shows three lines: its title, its folder's name, and the full path. A n
 
 Click a label to fold its group. Each label also has a **Zz** button at its right end for the group's sleeping tabs: it shows how many there are ("Zz 3"); click it and the sleeping tabs are hidden, leaving the live ones, and the button turns solid and counts what is hidden ("Zz 3 hidden"), so nothing is ever silently gone. Click again to show them. Hidden tabs keep their places, so the order of your list does not change; the tab you are looking at always stays in view, and a tab you wake appears at once. Ctrl+Shift+Z does the same for the group of the shown tab, and the label's menu has it too. The choice is saved with the label.
 
-Give a tab a colour from its menu (right-click, Colour) and the colour shows as a strip at its left edge. The active tab is a lighter row with white text. If you prefer the whole row and the frame round the terminal in the tab's colour, start Tabs with `--tab-fill full`.
+Give a tab a colour from its menu (right-click, Colour) and the colour shows as a strip at its left edge. The active tab is a lighter row with white text. If you prefer the whole row in the tab's colour, start Tabs with `--tab-fill full`.
 
 Drag a tab to reorder it (or press Ctrl+Shift+PgUp / PgDn). A new tab opens just after the current one.
 
@@ -61,7 +65,7 @@ Drag a tab out of the window and it opens in a new window, with its program stil
 
 ### Window names and colours
 
-Each window has its own colour, never one that another open window wears, and can be given a name. The colour fills the window's title bar and border on Windows 11 and the terminal icon on the taskbar, so windows tell apart at a glance. The row above the tab list has flat icon buttons, with colour when the mouse is over one: History, the window's colour, its name, Restore all (the sun) and Settings (the gear). Name and colour are kept across restarts. "No colour" in the colour menu gives the plain look (the terminal's own black title bar, the untinted icon), and "Default name (Window N)" in the gear menu clears the name; `ctl window-colour colour=none` and `ctl window-name name=` do the same. The gear menu's "Default folder for new tabs…" sets where a new tab opens (kept in `folder.json`, one setting for every window; a folder given with `open <dir>`, `ctl new dir=` or `--cwd` still wins, and empty means the home folder).
+Each window has its own colour, never one that another open window wears, and can be given a name. A wash of the colour lies behind everything around the terminal (title bar, tab list, footer), and the icon wears it too, so windows tell apart at a glance. The row above the tab list has flat icon buttons, with colour when the mouse is over one: History, the window's colour, its name, Restore all (the sun) and Settings (the gear). Name and colour are kept across restarts. "No colour" in the colour menu gives the plain dark look and the untinted icon, and "Default name (Window N)" in the gear menu clears the name; `ctl window-colour colour=none` and `ctl window-name name=` do the same. The gear menu's "Default folder for new tabs…" sets where a new tab opens (kept in `folder.json`, one setting for every window; a folder given with `open <dir>`, `ctl new dir=` or `--cwd` still wins, and empty means the home folder).
 
 ### The tab switcher
 
@@ -73,13 +77,13 @@ A program in a tab that is blocked on you (Claude Code, say) runs `fxterm-tabs c
 
 ### History
 
-![History: four saved sessions, the text of one in the preview](docs/screenshots/history.png)
+![History: a saved session, with its text in the preview](docs/screenshots/history.png)
 
 Every tab that closes or goes to sleep is kept, with its text, and so is every tab that was open when Tabs closed. Ctrl+Shift+H opens History. Search finds words in titles, folders and the saved text. Filter by date and kind, preview the text, copy it, copy the command that resumes it, or press Enter to resume it in a new tab.
 
 ### Compose box
 
-![The compose box under the terminal, with a two-line request for Claude](docs/screenshots/compose.png)
+![The compose box open under the terminal](docs/screenshots/compose.png)
 
 Ctrl+Shift+E opens an editor under the terminal for writing what a terminal makes awkward, such as a request of several lines for an AI agent. It takes the terminal's own colours, and has an editor's tools (bold, italic, headings, lists) and a writer bar for dictation (F3) and spelling. Ctrl+Enter sends it to the tab as one paste followed by Enter; "Type only" sends it without Enter.
 
@@ -165,7 +169,7 @@ Settings and saved state live in `%USERPROFILE%\fxterm\tabs`: open tabs, window 
 
 ## Options
 
-- `--tab-fill strip|full` a tab's colour as the strip at its edge (the default), or filling the row and the frame
+- `--tab-fill strip|full` a tab's colour as the strip at its edge (the default), or filling the row
 - `--font N`, `--family NAME` the terminal font (Consolas on Windows, Menlo on a Mac)
 - `--theme tabby|vscode` colours from an existing Tabby configuration (the default on Windows), or VS Code's Dark Modern terminal (the default on a Mac)
 - `--shell CMD` the shell for new tabs (cmd.exe on Windows, your login shell on a Mac)

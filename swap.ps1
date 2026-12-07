@@ -24,7 +24,7 @@ $before = (Ctl 'list').windows | ForEach-Object { $_.tabs.Count }
 $calm = 0; $deadline = (Get-Date).AddMinutes($WaitMinutes)
 while ($calm * 5 -lt $CalmSeconds) {
     if ((Get-Date) -gt $deadline) { throw "gave up waiting for the claudes to be idle" }
-    $busy = Live | Where-Object { $_.claude -and ($_.claude.status -eq 'working' -or ($_.claude.status -eq 'waiting' -and -not $Force)) }
+    $busy = Live | Where-Object { $_.claude -and ($_.claude.status -in 'working', 'busy' -or ($_.claude.status -eq 'waiting' -and -not $Force)) }
     if ($busy) { $calm = 0; "waiting for: " + (($busy | ForEach-Object { "$($_.title) [$($_.claude.status)]" }) -join ', ') }
     else { $calm++ }
     Start-Sleep -Seconds 5

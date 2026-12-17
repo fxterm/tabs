@@ -144,14 +144,16 @@ public final class Quote {
                 var n = prpOf(prp, sessionId);
                 if (n != null) {
                     var next = 1;
-                    var sub = Pattern.compile("^" + n + "-prp\\.(\\d\\d)\\.");
+                    // NN-prp.XX.x.md before the renumbering, NNNNXX-x.md since
+                    var old = n.length() == 2;
+                    var sub = Pattern.compile(old ? "^" + n + "-prp\\.(\\d\\d)\\." : "^" + n + "(\\d\\d)[-.]");
                     try (var files = Files.list(prp)) {
                         for (var f : files.toList()) {
                             var m = sub.matcher(f.getFileName().toString());
                             if (m.find() && !m.group(1).equals("99")) next = Math.max(next, Integer.parseInt(m.group(1)) + 1);
                         }
                     }
-                    return prp.resolve("%s-prp.%02d.reply.md".formatted(n, next));
+                    return prp.resolve((old ? "%s-prp.%02d.reply.md" : "%s%02d-reply.md").formatted(n, next));
                 }
             }
         } catch (IOException e) {
@@ -162,6 +164,8 @@ public final class Quote {
     }
 
     static final Pattern PRP_FILE = Pattern.compile("(\\d\\d)-prp-.*\\.md");
+    /** The names since the 2026-11-21 renumbering: 4 base34 symbols for the PRP, 2 for the slot (`001100-name.md`). */
+    static final Pattern PRP_FILE_NEW = Pattern.compile("[0-9A-HJ-NP-Z]{4}\\d\\d-.*\\.md");
 
     /** The prp folder holding PRP files, in the tab's folder or one of its two parents (an empty one is passed by). */
     public static Path prpDir(String cwd) {
@@ -170,7 +174,7 @@ public final class Quote {
             var prp = d.resolve("prp");
             if (Files.isDirectory(prp)) {
                 try (var files = Files.list(prp)) {
-                    if (files.anyMatch(f -> PRP_FILE.matcher(f.getFileName().toString()).matches())) return prp;
+                    if (files.anyMatch(f -> PRP_FILE.matcher(f.getFileName().toString()).matches() || PRP_FILE_NEW.matcher(f.getFileName().toString()).matches())) return prp;
                 } catch (IOException e) {
                     // unreadable: look further up
                 }
@@ -180,15 +184,24 @@ public final class Quote {
         return null;
     }
 
-    static final Pattern PRP_NAME = Pattern.compile("\\b(\\d\\d)-prp[-.]");
+    static final Pattern PRP_NAME = Pattern.compile("\\b(\\d\\d)-prp[-.]|\\bprp[/\\\\]+([0-9A-HJ-NP-Z]{4})\\d\\d[-.]");
 
-    /** Which PRP: the first one named in the session's own transcript that exists in this folder (a session is
-     *  opened with "@prp/NN-prp-...md"); else the open one (not .closed) whose PRP or status file changed last. */
+    /** A PRP's requirement file, old or new (slot 00); group 1 or 2 is its number. */
+    static final Pattern PRP_MAIN = Pattern.compile("(\\d\\d)-prp-.*\\.md|([0-9A-HJ-NP-Z]{4})00-.*\\.md");
+
+    static String number(MatchResult m) {
+        return m.group(1) != null ? m.group(1) : m.group(2);
+    }
+
+    /** Which PRP: the last one named in the session's own transcript that exists in this folder (a session is
+     *  opened with "@prp/NNNN00-...md"); else the open one whose PRP or status file changed last. */
     public static String prpOf(Path prp, String sessionId) throws IOException {
-        Set<String> here;
+        var mains = new LinkedHashMap<String, Path>();
         try (var files = Files.list(prp)) {
-            here = files.map(f -> PRP_FILE.matcher(f.getFileName().toString())).filter(Matcher::matches)
-                    .map(m -> m.group(1)).collect(Collectors.toSet());
+            for (var f : files.sorted().toList()) {
+                var m = PRP_MAIN.matcher(f.getFileName().toString());
+                if (m.matches()) mains.put(number(m), f);
+            }
         }
         if (sessionId != null) {
             var projects = Path.of(System.getProperty("user.home"), ".claude", "projects");
@@ -198,25 +211,33 @@ public final class Quote {
                     if (!Files.isReadable(t)) continue;
                     // the last one named: a long session moves on from the PRP it opened on
                     try (var in = Files.lines(t)) {
-                        var found = in.flatMap(l -> PRP_NAME.matcher(l).results()).map(r -> r.group(1))
-                                .filter(here::contains).reduce((a, b) -> b);
+                        var found = in.flatMap(l -> PRP_NAME.matcher(l).results()).map(Quote::number)
+                                .filter(mains::containsKey).reduce((a, b) -> b);
                         if (found.isPresent()) return found.get();
                     }
                 }
-            } catch (UncheckedIOException e) {
-                // an unreadable transcript just means falling back
+            } catch (IOException | UncheckedIOException e) {
+                // no or unreadable transcripts just means falling back
             }
         }
-        try (var files = Files.list(prp)) {
-            return files.filter(f -> PRP_FILE.matcher(f.getFileName().toString()).matches() && !f.toString().endsWith(".closed.md"))
-                    .max(Comparator.comparingLong(f -> touched(prp, f)))
-                    .map(f -> f.getFileName().toString().substring(0, 2)).orElse(null);
+        return mains.entrySet().stream().filter(e -> !closed(e.getValue()))
+                .max(Comparator.comparingLong(e -> touched(prp, e.getKey(), e.getValue())))
+                .map(Map.Entry::getKey).orElse(null);
+    }
+
+    /** Closed by its name (before the renumbering) or by the status in its head (since). */
+    static boolean closed(Path file) {
+        if (file.getFileName().toString().endsWith(".closed.md")) return true;
+        try (var lines = Files.lines(file)) {
+            return lines.limit(20).anyMatch(l -> l.startsWith("prp_status: closed") || l.startsWith("prp_status: cancelled"));
+        } catch (IOException | UncheckedIOException e) {
+            return false;
         }
     }
 
-    static long touched(Path prp, Path file) {
-        var status = prp.resolve(file.getFileName().toString().substring(0, 2) + "-prp.status.md").toFile();
-        return Math.max(file.toFile().lastModified(), status.lastModified());
+    static long touched(Path prp, String n, Path file) {
+        var status = n.length() == 2 ? List.of(n + "-prp.status.md") : List.of(n + "01.status.md", n + "01.status.jsonl");
+        return status.stream().mapToLong(s -> prp.resolve(s).toFile().lastModified()).reduce(file.toFile().lastModified(), Math::max);
     }
 
     /** Opens the file in notepadfx, else in Notepad. Started directly, never through a shell. */

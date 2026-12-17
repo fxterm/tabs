@@ -315,19 +315,22 @@ public final class TabsWindow {
      *  name, with the folder above it), the tabs under it in their present order, groups in the order their first tab
      *  had. Separators already in the list are replaced, but one whose label is wanted again keeps its colour
      *  (not its fold). Nothing is started, stopped or moved between windows; the shown tab stays shown. */
-    void groupByFolder(boolean parent) {
+    void groupByFolder(boolean parent) { groupByFolder(parent, true); }
+
+    /** `ask` false skips the confirmation dialog (ctl, tests: nobody is there to press OK). */
+    void groupByFolder(boolean parent, boolean ask) {
         var real = realTabs();
         if (real.isEmpty()) return;
         var old = tabs.stream().filter(t -> t.separator).toList();
-        if (!old.isEmpty()) {
-            var ask = new Alert(Alert.AlertType.CONFIRMATION, "The " + old.size() + " group label" + (old.size() == 1 ? "" : "s")
+        if (ask && !old.isEmpty()) {
+            var dlg = new Alert(Alert.AlertType.CONFIRMATION, "The " + old.size() + " group label" + (old.size() == 1 ? "" : "s")
                     + " in this window (" + old.stream().map(TerminalTab::shown).collect(Collectors.joining(", "))
                     + ") will be replaced by one label per folder. Their colours, folds and hidden-asleep settings are lost,"
                     + " except that a label with the same name as a folder keeps its colour.", ButtonType.OK, ButtonType.CANCEL);
-            ask.initOwner(stage);
-            ask.setTitle("Group by folder");
-            ask.setHeaderText("Group the tabs by their folder?");
-            if (ask.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+            dlg.initOwner(stage);
+            dlg.setTitle("Group by folder");
+            dlg.setHeaderText("Group the tabs by their folder?");
+            if (dlg.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         }
         var groups = FolderGroups.plan(real.stream().map(t -> t.remote != null ? null : t.where()).toList(), parent);
         // a label already in the list is kept for its colour, each used once. Its fold and hidden-asleep setting belonged to

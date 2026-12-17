@@ -26,6 +26,14 @@ Give a tab a colour from its menu (right-click, Colour) and the colour shows as 
 
 Drag a tab to reorder it (or press Ctrl+Shift+PgUp / PgDn). A new tab opens just after the current one.
 
+### Grouping by folder
+
+The **▤ folders** button under the list (beside "+" and "⎯ label") sorts every tab into a group by its folder path, with one label per folder. Choose **By parent folder** (`C:\code\org\repo` goes under `org`) or **By the tab's own folder** (the same tab goes under `repo`). The groups follow the order of their first tab, and the tabs keep their order inside a group. Two folders with the same name are told apart by their parent (`org\repo`), then by the whole path. A tab on another machine, or with no usable folder, goes under **(no folder)**. Nothing is started, stopped or moved to another window, and the tab you are looking at stays shown.
+
+Labels already in the list are replaced at once, with no question; a label with the same name as a folder keeps its colour. The labels are ordinary ones, so folding, colour, Zz and moving a group to another window work as before. It groups once, when you click: a tab that later changes folder stays where it is until you use the button again.
+
+**Undo grouping**, in the same menu, puts the tabs and labels back as they were before the first grouping, even after you grouped twice (by parent, then by own folder). A tab or label you closed since stays closed, and a tab you opened since goes at the end. From a script: `fxterm-tabs ctl group-by-folder [parent=true|false]` and `fxterm-tabs ctl undo-grouping`.
+
 ### Opening a tab inside a group
 
 A launch from the command line can say where its tab goes: `fxterm-tabs run --group "<label>" <command...>`, `fxterm-tabs open --group "<label>" [dir]` and `fxterm-tabs ctl new group=<label>`. The new tab goes at the end of that group, so tabs launched one after another stay in launch order. A group that does not exist is made, as a label at the end of the window. Write `--group` right after `run` or `open` and before the command, so a command that itself starts with `--` still works.

@@ -55,6 +55,7 @@ public final class PtyConnector implements TtyConnector {
     /** `tabId` goes into the environment of everything the tab runs, so a program anywhere below it can say which tab it is in
      *  (a launch of `fxterm-tabs run`, `ctl whoami`), however many levels down and even when a process between has gone. */
     PtyConnector(List<String> argv, String cwd, int columns, int rows, String tabId) throws IOException {
+        argv = batchViaCmd(argv, cwd);
         var env = new HashMap<>(System.getenv());
         env.put("TERM", "xterm-256color");
         env.put("FXTERM_TABS_TAB", tabId);
@@ -73,6 +74,46 @@ public final class PtyConnector implements TtyConnector {
                 .setDirectory(dir).setInitialColumns(columns).setInitialRows(rows)
                 .setConsole(false).setUseWinConPty(Os.WIN).start();
         reader = new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8);
+    }
+
+    /** CreateProcessW tries only `name.exe` for a bare name, so `tool` (tool.bat) died with error 2; a bare name that
+     *  PATH holds only as .bat or .cmd is run through cmd.exe /c. An argument cmd would read as a command of its own is
+     *  refused (the tab says why) rather than run. */
+    static List<String> batchViaCmd(List<String> argv, String cwd) throws IOException {
+        if (!Os.WIN || argv.isEmpty()) return argv;
+        var first = argv.getFirst();
+        if (first.isEmpty() || first.contains("/") || first.contains("\\") || first.contains(".")) return argv;
+        var dirs = new ArrayList<String>(List.of(System.getenv().getOrDefault("PATH", "").split(";")));
+        dirs.addFirst(cwd != null ? cwd : System.getProperty("user.home"));
+        for (var entry : dirs) {
+            var d = entry.replace("\"", "");
+            if (d.isBlank()) continue;
+            if (Files.isRegularFile(Path.of(d, first + ".exe"))) return argv;
+            if (Files.isRegularFile(Path.of(d, first + ".bat")) || Files.isRegularFile(Path.of(d, first + ".cmd"))) {
+                for (var a : argv.subList(1, argv.size()))
+                    if (!safeForCmd(a)) throw new IOException("Cannot run \"" + first + "\": it is a batch file, and cmd.exe would read part of the argument \""
+                            + a + "\" as a command of its own (& | < > outside quotes, or a line break)");
+                var out = new ArrayList<String>(List.of("cmd.exe", "/c"));
+                out.addAll(argv);
+                return out;
+            }
+        }
+        return argv;
+    }
+
+    /** Whether cmd.exe takes the argument as text once it is quoted for CreateProcessW (quoted when it holds a space,
+     *  tab or quote, an inner quote written \"): cmd knows no backslash escape, so every quote opens or closes its own
+     *  quoting, and & | < > outside it act. */
+    static boolean safeForCmd(String a) {
+        if (a.indexOf('\n') >= 0 || a.indexOf('\r') >= 0) return false;
+        var quoted = a.isEmpty() || a.chars().anyMatch(c -> c == ' ' || c == '\t' || c == '"');
+        var inside = quoted;
+        for (var c : a.toCharArray()) {
+            if (c == '"') inside = !inside;
+            else if (!inside && "&|<>".indexOf(c) >= 0) return false;
+        }
+        // an odd number of quotes inside would leave the next argument's quoting turned round
+        return inside == quoted;
     }
 
     @Override public int read(char[] buf, int offset, int length) throws IOException {

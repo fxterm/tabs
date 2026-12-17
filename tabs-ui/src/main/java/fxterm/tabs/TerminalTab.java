@@ -185,10 +185,13 @@ public final class TerminalTab {
 
     void start() throws IOException {
         if (widget != null || separator) return;
+        // the program first: when it cannot start, nothing of the tab has changed yet
+        var program = remote == null ? new PtyConnector(argv, cwd, 120, 30, id) : null;
+        failure = null;
         widget = new JediTermFxWidget(120, 30, new Theme(theme, o));
         widget.getTerminalPanel().changes = version;
         version.incrementAndGet();
-        if (remote == null) connector = new PtyConnector(argv, cwd, 120, 30, id);
+        if (program != null) connector = program;
         widget.setTtyConnector(remote != null ? remote : connector);
         widget.getTerminalPanel().setTitleListener(t -> { if (!t.isBlank()) title.set(t); });
         widget.addHyperlinkFilter(new Links(true));
@@ -207,6 +210,24 @@ public final class TerminalTab {
         sleeping = null;
         screenText = null;
         asleep.set(false);
+    }
+
+    /** Why the tab's program did not start (null: it did, or was not tried). */
+    String failure;
+    private Label failureNote;
+
+    /** Says in the tab why its program did not start: alone in a new tab (never a blank one), and over the saved screen
+     *  of a sleeping one, which stays asleep with its buttons. */
+    void failed(String why) {
+        failure = why;
+        var note = new Label("This tab could not start.\n\n" + why);
+        note.setWrapText(true);
+        note.setStyle("-fx-text-fill: " + theme.foreground + "; -fx-background-color: " + Ui.shade(theme.background, 16) + ";"
+                + " -fx-padding: 12 16 12 16; -fx-font-size: 13.5;");
+        host.getChildren().remove(failureNote);
+        failureNote = note;
+        javafx.scene.layout.StackPane.setAlignment(note, sleeping == null ? Pos.TOP_LEFT : Pos.BOTTOM_LEFT);
+        host.getChildren().add(note);
     }
 
     /** What to save for this tab; null when it is a plain shell with nothing worth restoring beyond a new shell. */

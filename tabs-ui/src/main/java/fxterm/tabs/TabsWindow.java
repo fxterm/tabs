@@ -656,8 +656,9 @@ public final class TabsWindow {
     void start(TerminalTab t) {
         try {
             t.start();
-        } catch (IOException ex) {
+        } catch (IOException | RuntimeException ex) {
             System.err.println("fxterm-tabs: cannot start tab: " + ex);
+            t.failed(ex.getMessage() != null ? ex.getMessage() : ex.toString());
         }
     }
 

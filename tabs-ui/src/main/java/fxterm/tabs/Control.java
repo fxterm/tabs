@@ -393,6 +393,7 @@ public final class Control {
                 if (w.folded(t)) n.put("folded", true);
                 n.put("folder", t.where()).put("live", t.live()).put("selected", t == w.selected()).put("color", t.color.get()).put("attention", t.attention());
                 if (t.local()) n.put("pid", t.connector.process.pid());
+                if (t.failure != null) n.put("error", t.failure);
             }
         }
         return windows;

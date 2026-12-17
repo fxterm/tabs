@@ -44,6 +44,8 @@ public final class Control {
               wait id= text=|regex= [timeout=ms]     answers when the visible screen contains it: {matched,row,version}, else error timeout
                                                      (default 30000, max 600000). Waits on its own thread, holds up nothing. A read
               scroll id= by=<lines>|top=true|bottom=true
+              group-by-folder [window=0] [parent=true]  group the window's tabs by folder (parent=false: by the tab's own folder)
+              undo-grouping [window=0]               undo the last group-by-folder (ok false when there is nothing to undo)
               hibernate id=   wake id=   close id=
               show [window=]                         bring a window forward (what a bare `fxterm-tabs` launch does)
               window-new                             a new window with a fresh tab
@@ -322,6 +324,12 @@ public final class Control {
                 if (!t.separator) throw new IllegalArgumentException("tab " + t.id + " is not a group label");
                 if (t.hideAsleep != r.path("on").asBoolean(!t.hideAsleep)) t.owner.toggleAsleep(t);
                 out.put("hideAsleep", t.hideAsleep);
+            }
+            case "group-by-folder" -> window(app, r).groupByFolder(r.path("parent").asBoolean(true));
+            case "undo-grouping" -> {
+                var w = window(app, r);
+                if (w.grouped == null) throw new IllegalArgumentException("nothing to undo");
+                w.undoGrouping();
             }
             case "hibernate" -> { var t = tab(app, r); t.owner.hibernate(t); }
             case "wake" -> { var t = tab(app, r); t.owner.wake(t); }

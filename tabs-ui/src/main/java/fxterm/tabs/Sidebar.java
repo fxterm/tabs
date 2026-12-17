@@ -77,7 +77,9 @@ public final class Sidebar {
      *  start) and one that sorts every tab into a group by its folder path. */
     private HBox addButtons() {
         var plus = button("+", Ui.plus(theme), Os.keys("New tab (Ctrl+Shift+T)"), e -> app.add());
-        var small = Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8;";
+        // narrow sides, so that all three fit the list at its smallest width (160)
+        var small = Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8; -fx-padding: 4 6 8 6;";
+        plus.setMinWidth(Region.USE_PREF_SIZE);
         var separatorButton = button("⎯ label", small, "New separator: a label that groups the tabs under it (drag it into place)",
                 e -> app.insertSeparator(null));
         var byFolder = button("▤ folders", small, "Group the tabs by their folder path: one labelled group per folder", null);

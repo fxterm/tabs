@@ -36,44 +36,30 @@ public final class Sidebar {
     Sidebar(TabsWindow app, ObservableList<TerminalTab> tabs, TabbyTheme theme) {
         this.app = app;
         this.theme = theme;
-        list = new ListView<>(tabs);
-        list.setCellFactory(v -> new TabCell(this));
-        list.setFocusTraversable(false);
-        list.setStyle(Ui.sidebar(theme));
-        // tabs and separators have their own heights, and a folded group's tabs have none; the list is as tall as the
-        // rows it shows, so + sits under the last. fit() is called when the rows or the folds change (TabsWindow.refresh).
-        list.setMinHeight(0);
-        list.setMaxHeight(Region.USE_PREF_SIZE);
+        list = tabList(tabs);
+        acceptDrops();
+        addButtons = addButtons();
+        bar = app.extended ? new VertBar(app.stage).title("FxTerm Tabs") : null;
+        toolbar = new Toolbar(app, theme, bar);
+        node = column();
+        fit();
+    }
+
+    /** The list of tabs. Tabs and separators have their own heights, and a folded group's tabs have none; the list is as
+     *  tall as the rows it shows, so + sits under the last. fit() is called when the rows or the folds change (TabsWindow.refresh). */
+    private ListView<TerminalTab> tabList(ObservableList<TerminalTab> tabs) {
+        var view = new ListView<>(tabs);
+        view.setCellFactory(v -> new TabCell(this));
+        view.setFocusTraversable(false);
+        view.setStyle(Ui.sidebar(theme));
+        view.setMinHeight(0);
+        view.setMaxHeight(Region.USE_PREF_SIZE);
         tabs.addListener((javafx.collections.ListChangeListener<TerminalTab>) c -> fit());
-        var plus = new Button("+");
-        plus.setFocusTraversable(false);
-        plus.setStyle(Ui.plus(theme));
-        plus.setTooltip(new Tooltip(Os.keys("New tab (Ctrl+Shift+T)")));
-        plus.setOnAction(e -> app.add());
-        // beside +: a separator with a label, added at the end; drag it to where the group should start
-        var separatorButton = new Button("⎯ label");
-        separatorButton.setFocusTraversable(false);
-        separatorButton.setStyle(Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8;");
-        separatorButton.setTooltip(new Tooltip("New separator: a label that groups the tabs under it (drag it into place)"));
-        separatorButton.setOnAction(e -> app.insertSeparator(null));
-        // and one that sorts every tab into a group by its folder path
-        var byFolder = new Button("▤ folders");
-        byFolder.setFocusTraversable(false);
-        byFolder.setStyle(Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8;");
-        byFolder.setTooltip(new Tooltip("Group the tabs by their folder path: one labelled group per folder"));
-        byFolder.setOnAction(e -> {
-            var parent = new MenuItem("By parent folder  (C:\\code\\org\\repo → org)");
-            parent.setOnAction(x -> app.groupByFolder(true));
-            var own = new MenuItem("By the tab's own folder  (C:\\code\\org\\repo → repo)");
-            own.setOnAction(x -> app.groupByFolder(false));
-            var undo = new MenuItem("Undo grouping  (the tabs' order and labels from before)");
-            undo.setOnAction(x -> app.undoGrouping());
-            undo.setDisable(app.grouped == null);
-            new ContextMenu(parent, own, new SeparatorMenuItem(), undo).show(byFolder, javafx.geometry.Side.TOP, 0, 0);
-        });
-        addButtons = new HBox(0, plus, separatorButton, byFolder);
-        addButtons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        // a tab dropped on the list but below the last tab goes to the end; from another window too
+        return view;
+    }
+
+    /** A tab dropped on the list but below the last tab goes to the end; from another window too. */
+    private void acceptDrops() {
         list.setOnDragOver(e -> {
             if (e.getGestureSource() instanceof TabCell) e.acceptTransferModes(TransferMode.MOVE);
             e.consume();
@@ -85,21 +71,58 @@ public final class Sidebar {
             }
             e.consume();
         });
-        bar = app.extended ? new VertBar(app.stage).title("FxTerm Tabs") : null;
-        toolbar = new Toolbar(app, theme, bar);
-        node = new VBox(toolbar, list, addButtons);
-        node.setStyle(Ui.sidebar(theme));
+    }
+
+    /** Under the list: + (a new tab), a separator with a label (added at the end; drag it to where the group should
+     *  start) and one that sorts every tab into a group by its folder path. */
+    private HBox addButtons() {
+        var plus = button("+", Ui.plus(theme), Os.keys("New tab (Ctrl+Shift+T)"), e -> app.add());
+        var small = Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8;";
+        var separatorButton = button("⎯ label", small, "New separator: a label that groups the tabs under it (drag it into place)",
+                e -> app.insertSeparator(null));
+        var byFolder = button("▤ folders", small, "Group the tabs by their folder path: one labelled group per folder", null);
+        byFolder.setOnAction(e -> foldersMenu(byFolder));
+        var row = new HBox(0, plus, separatorButton, byFolder);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private static Button button(String text, String style, String tip, javafx.event.EventHandler<javafx.event.ActionEvent> action) {
+        var b = new Button(text);
+        b.setFocusTraversable(false);
+        b.setStyle(style);
+        b.setTooltip(new Tooltip(tip));
+        b.setOnAction(action);
+        return b;
+    }
+
+    /** The ▤ folders menu, above its button: group by the parent folder or the tab's own, or undo the last grouping. */
+    private void foldersMenu(Button anchor) {
+        var parent = new MenuItem("By parent folder  (C:\\code\\org\\repo → org)");
+        parent.setOnAction(x -> app.groupByFolder(true));
+        var own = new MenuItem("By the tab's own folder  (C:\\code\\org\\repo → repo)");
+        own.setOnAction(x -> app.groupByFolder(false));
+        var undo = new MenuItem("Undo grouping  (the tabs' order and labels from before)");
+        undo.setOnAction(x -> app.undoGrouping());
+        undo.setDisable(app.grouped == null);
+        new ContextMenu(parent, own, new SeparatorMenuItem(), undo).show(anchor, javafx.geometry.Side.TOP, 0, 0);
+    }
+
+    /** The whole column: toolbar, list, buttons; with our own title bar above and a drag area below. */
+    private VBox column() {
+        var box = new VBox(toolbar, list, addButtons);
+        box.setStyle(Ui.sidebar(theme));
+        box.setMinWidth(160);
         if (bar != null) {
             icon();
             // the bar reaches the window's top edge, and the empty space under + moves the window too
-            node.setStyle(Ui.sidebar(theme) + " -fx-padding: 0;");
-            node.getChildren().addFirst(bar);
+            box.setStyle(Ui.sidebar(theme) + " -fx-padding: 0;");
+            box.getChildren().addFirst(bar);
             var empty = VertBar.dragArea(new Region());
             VBox.setVgrow(empty, Priority.ALWAYS);
-            node.getChildren().add(empty);
+            box.getChildren().add(empty);
         }
-        node.setMinWidth(160);
-        fit();
+        return box;
     }
 
     /** The title bar's icon, in the window's colour. */

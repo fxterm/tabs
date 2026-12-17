@@ -49,8 +49,20 @@ public class FolderGroupsTest {
         is("(no folder)=0", List.of("not|a<path>"), false, "text that is not a path is grouped under a note, not lost");
         is("(no folder)=0,2 a=1", List.of("?*", "C:\\a", "<>"), false, "all the unusable places share one group");
 
+        // places that are not a folder on this computer: a tab on another machine (no place), no text, an incomplete path
+        is("(no folder)=0 x=1", Arrays.asList("/home/x", "C:\\home\\x"), false, "/home/x (a remote tab) is not taken for C:\\home\\x");
+        is("(no folder)=0 x=1", Arrays.asList(null, "C:\\home\\x"), false, "a tab with no place (remote) is not grouped with a folder");
+        is("(no folder)=0,1,2", Arrays.asList("", "   ", null), true, "empty, blank and missing places share the one group");
+        is("(no folder)=0", List.of("code\\a"), false, "a relative path is no folder");
+        // a relative path would otherwise be completed from the folder this program runs in, and be labelled with it
+        var here = Path.of("").toAbsolutePath().getFileName();
+        check(here == null || !show(List.of(".", "a"), false).toLowerCase(Locale.ROOT).contains(here.toString().toLowerCase(Locale.ROOT)),
+                "relative paths are never labelled with the folder the program runs in");
+        is("(no folder)=0", List.of("C:code"), false, "a drive-relative path (C:code) is not complete: no folder");
+        is("(no folder)=0 proj=1", Arrays.asList("\\home\\x", "\\\\server\\share\\proj"), false, "a path with no drive is no folder; a network share path is one");
+
         // for any input: every tab once, every label different
-        var many = List.of("C:\\a\\x", "D:\\a\\x", "C:\\b\\x", "C:\\A\\X", "C:\\", "E:\\", "bad|1", "C:\\q\\r\\x", "C:\\z\\r\\x");
+        var many = Arrays.asList("C:\\a\\x", "D:\\a\\x", "C:\\b\\x", "C:\\A\\X", "C:\\", "E:\\", "bad|1", "C:\\q\\r\\x", "C:\\z\\r\\x", "/home/x", "rel\\x", "", "\\\\srv\\share\\x");
         for (var parent : new boolean[] {false, true}) {
             var groups = FolderGroups.plan(many, parent);
             var seen = groups.stream().flatMap(g -> g.members().stream()).sorted().toList();

@@ -310,28 +310,33 @@ public final class TabsWindow {
 
     /** Groups every tab by its folder path: one separator per folder (named after the folder; when two folders share a
      *  name, with the folder above it), the tabs under it in their present order, groups in the order their first tab
-     *  had. Separators already in the list are replaced, but one whose label is wanted again keeps its colour and
-     *  fold. Nothing is started, stopped or moved between windows; the shown tab stays shown. */
+     *  had. Separators already in the list are replaced, but one whose label is wanted again keeps its colour
+     *  (not its fold). Nothing is started, stopped or moved between windows; the shown tab stays shown. */
     void groupByFolder(boolean parent) {
         var real = realTabs();
         if (real.isEmpty()) return;
         var old = tabs.stream().filter(t -> t.separator).toList();
         if (!old.isEmpty()) {
             var ask = new Alert(Alert.AlertType.CONFIRMATION, "The " + old.size() + " group label" + (old.size() == 1 ? "" : "s")
-                    + " in this window will be replaced by one label per folder.", ButtonType.OK, ButtonType.CANCEL);
+                    + " in this window (" + old.stream().map(TerminalTab::shown).collect(Collectors.joining(", "))
+                    + ") will be replaced by one label per folder. Their colours, folds and hidden-asleep settings are lost,"
+                    + " except that a label with the same name as a folder keeps its colour.", ButtonType.OK, ButtonType.CANCEL);
             ask.initOwner(stage);
             ask.setTitle("Group by folder");
             ask.setHeaderText("Group the tabs by their folder?");
             if (ask.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         }
-        var groups = FolderGroups.plan(real.stream().map(TerminalTab::where).toList(), parent);
-        // a label already in the list is kept (its colour and fold), each used once
+        var groups = FolderGroups.plan(real.stream().map(t -> t.remote != null ? null : t.where()).toList(), parent);
+        // a label already in the list is kept for its colour, each used once. Its fold and hidden-asleep setting belonged to
+        // the tabs it held before, so they do not carry over: no tab, the shown one least, comes back out of sight.
         var spare = new ArrayList<>(old);
         var rebuilt = new ArrayList<TerminalTab>();
         for (var g : groups) {
             var head = spare.stream().filter(x -> x.shown().equalsIgnoreCase(g.label())).findFirst().orElse(null);
             if (head == null) head = TerminalTab.separator(options, theme, g.label());
             else spare.remove(head);
+            head.collapsed = false;
+            head.hideAsleep = false;
             head.owner = this;
             rebuilt.add(head);
             g.members().forEach(i -> rebuilt.add(real.get(i)));

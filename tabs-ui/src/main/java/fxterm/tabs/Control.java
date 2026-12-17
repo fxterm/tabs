@@ -48,6 +48,8 @@ public final class Control {
               group-by-folder levels=org|workspace   in two levels: org then repo, or workspace then org
               undo-grouping [window=0]               undo the last group-by-folder (ok false when there is nothing to undo)
               hibernate id=   wake id=   close id=
+              fold how=all|headings|none [window=0]  fold or unfold many groups; how=open|inside|focus id=<label> about one
+              hibernate-many [id=<label>] [others=true]  the label's tabs (or every tab), or all others; busy and pinned ones stay
               show [window=]                         bring a window forward (what a bare `fxterm-tabs` launch does)
               window-new                             a new window with a fresh tab
               shot file=<png> [window=0]             a picture of a window
@@ -361,6 +363,18 @@ public final class Control {
                 w.undoGrouping();
             }
             case "hibernate" -> { var t = tab(app, r); t.owner.hibernate(t); }
+            case "fold" -> {
+                var at = r.hasNonNull("id") ? tab(app, r) : null;
+                (at != null ? at.owner : window(app, r)).fold(need(r, "how"), at);
+            }
+            case "hibernate-many" -> {
+                var head = r.hasNonNull("id") ? tab(app, r) : null;
+                if (head != null && !head.separator) throw new IllegalArgumentException("tab " + head.id + " is not a group label");
+                var w = head != null ? head.owner : window(app, r);
+                var which = w.sleepable(head, r.path("others").asBoolean(false));
+                w.hibernateMany(which);
+                out.put("tabs", which.size());
+            }
             case "wake" -> { var t = tab(app, r); t.owner.wake(t); }
             case "close" -> { var t = tab(app, r); var w = t.owner; w.close(t); if (t.separator) { w.fixLevels(); w.refresh(); } }
             case "window-new" -> out.put("window", app.windows.indexOf(app.newWindow(null, Double.NaN, Double.NaN, app.windows.getFirst())));

@@ -30,8 +30,38 @@ public final class TabCell extends ListCell<TerminalTab> {
     /** The tab being dragged, from any window (one drag at a time in the process). */
     static TerminalTab dragged;
 
+    static final double LEVEL = 12, TREE_X = 13;
+    /** The tree's lines, drawn over the row's own indent. */
+    private final javafx.scene.shape.SVGPath lines = new javafx.scene.shape.SVGPath();
+
+    /** How deep a row sits in the tree (TreeLines). */
+    private int depth(TerminalTab t) {
+        if (t.separator) return t.sub && side.app.headOf(t) != null ? 1 : 0;
+        return side.app.heads(t).size();
+    }
+
+    @Override
+    protected void layoutChildren() {
+        super.layoutChildren();
+        var t = getItem();
+        var rows = getListView() == null ? null : getListView().getItems();
+        var path = "";
+        if (t != null && !isEmpty() && rows != null && getIndex() < rows.size()) {
+            var label = t.separator && !t.collapsed;
+            path = TreeLines.path(i -> side.app.folded(rows.get(i)) ? -1 : depth(rows.get(i)), getIndex(), rows.size(), TREE_X, LEVEL,
+                    getHeight(), t.separator ? Math.floor(getHeight() / 2) + 0.5 : 16.5, label ? getHeight() / 2 + 7 : 0);
+        }
+        lines.setContent(path);
+        // the skin drops children it does not know whenever the graphic changes
+        if (!getChildren().contains(lines)) getChildren().add(lines);
+        lines.toFront();
+    }
+
     TabCell(Sidebar side) {
         this.side = side;
+        lines.setManaged(false);
+        lines.setMouseTransparent(true);
+        lines.setStyle("-fx-stroke: rgba(170,170,170,0.55); -fx-stroke-width: 1; -fx-fill: null;");
         var t = side.theme;
         textOn(false, null);
         close.setStyle("-fx-background-color: transparent; -fx-text-fill: " + t.foreground + "; -fx-font-size: 19; -fx-font-weight: bold;"
@@ -216,6 +246,7 @@ public final class TabCell extends ListCell<TerminalTab> {
     protected void updateItem(TerminalTab t, boolean empty) {
         super.updateItem(t, empty);
         setText(null);
+        requestLayout();
         // a row that no longer shows a tab (empty, or a group label) lets go of the last tab's title
         if (empty || t == null || t.separator) {
             name.textProperty().unbind();
@@ -283,7 +314,7 @@ public final class TabCell extends ListCell<TerminalTab> {
             setPrefHeight(height);
             setMinHeight(height);
             setMaxHeight(height);
-            setStyle("-fx-padding: 0 6 0 " + (sub ? 22 : 8) + "; -fx-background-color: -tabs-wash;");
+            setStyle("-fx-padding: 0 6 0 " + (8 + LEVEL * depth(t) + 2 * depth(t)) + "; -fx-background-color: -tabs-wash;");
             return;
         }
         setPrefHeight(Sidebar.ROW);
@@ -344,7 +375,9 @@ public final class TabCell extends ListCell<TerminalTab> {
     /** The row's fill, and text that stays readable on it. */
     void paint(boolean selected, String colour) {
         var asks = getItem() != null && !getItem().separator && getItem().attention();
-        setStyle(asks ? Ui.cellAsking(side.theme, selected) : Ui.cell(side.theme, selected, colour));
+        var indent = getItem() == null || getItem().separator ? 0 : LEVEL * depth(getItem());
+        setStyle((asks ? Ui.cellAsking(side.theme, selected) : Ui.cell(side.theme, selected, colour))
+                + (indent > 0 ? " -fx-padding: 3 2 3 " + (4 + indent) + ";" : ""));
         textOn(selected, asks && !selected ? null : colour);
         // a tab asleep is dulled (its text, number and icon) so the live ones stand out; the active one a little less
         var asleep = getItem() != null && !getItem().separator && !getItem().live();

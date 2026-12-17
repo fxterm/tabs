@@ -13,7 +13,27 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
     final TabbyTheme theme;
     final Runnable go, refocus;
 
+    private static final double LEVEL = 14, TREE_X = 12;
+    private final javafx.scene.shape.SVGPath lines = new javafx.scene.shape.SVGPath();
+
+    @Override
+    protected void layoutChildren() {
+        super.layoutChildren();
+        var rows = getListView() == null ? null : getListView().getItems();
+        var r = getItem();
+        lines.setContent(r == null || isEmpty() || rows == null || getIndex() >= rows.size() ? ""
+                : TreeLines.path(i -> rows.get(i).depth, getIndex(), rows.size(), TREE_X, LEVEL, getHeight(), Math.floor(getHeight() / 2) + 0.5,
+                        r.kind == SwitcherRow.Kind.GROUP || r.kind == SwitcherRow.Kind.SUBGROUP ? getHeight() - 3 : 0));
+        if (!getChildren().contains(lines)) getChildren().add(lines);
+        lines.toFront();
+    }
+
     SwitcherLine(TabbyTheme theme, Runnable go, Runnable refocus) {
+        lines.setManaged(false);
+        lines.setMouseTransparent(true);
+        lines.setStyle("-fx-stroke: rgba(170,170,170,0.55); -fx-stroke-width: 1; -fx-fill: null;");
+        // a long folder name is cut, not scrolled to
+        setPrefWidth(0);
         this.theme = theme;
         this.go = go;
         this.refocus = refocus;
@@ -23,6 +43,7 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
     protected void updateItem(SwitcherRow r, boolean empty) {
         super.updateItem(r, empty);
         setText(null);
+        requestLayout();
         setOnMouseClicked(null);
         if (empty || r == null) {
             setGraphic(null);
@@ -34,9 +55,9 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
             case SECTION -> label(r.text, "-fx-text-fill: " + dim() + "; -fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 12 0 2 6;");
             case WINDOW -> window(r);
             case GROUP -> label(r.text.toUpperCase(Locale.ROOT), "-fx-text-fill: " + (r.colour != null ? r.colour : theme.colors.get(4))
-                    + "; -fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 2 0 0 24;");
+                    + "; -fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 2 0 0 6;");
             case SUBGROUP -> label(r.text, "-fx-text-fill: " + (r.colour != null ? r.colour : theme.colors.get(4))
-                    + "; -fx-font-size: 11; -fx-opacity: 0.85; -fx-padding: 0 0 0 38;");
+                    + "; -fx-font-size: 11; -fx-opacity: 0.85; -fx-padding: 0 0 0 " + (6 + LEVEL * r.depth) + ";");
             case TAB -> tab(r);
         });
         restyle();
@@ -54,7 +75,7 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
         if (r == null) return;
         var bar = r.kind == SwitcherRow.Kind.TAB && r.colour != null;
         var fill = isSelected() && r.kind == SwitcherRow.Kind.TAB ? Ui.shade(theme.background, 26) : "transparent";
-        setStyle("-fx-padding: 3 6 3 " + (bar ? 3 : 6) + "; -fx-background-color: " + fill + "; -fx-background-radius: 5;"
+        setStyle("-fx-padding: 3 6 3 " + ((bar ? 3 : 6) + (r.kind == SwitcherRow.Kind.TAB ? LEVEL * r.depth : 0)) + "; -fx-background-color: " + fill + "; -fx-background-radius: 5;"
                 + (bar ? " -fx-border-color: " + r.colour + "; -fx-border-width: 0 0 0 3;" : ""));
     }
 

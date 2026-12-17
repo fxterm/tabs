@@ -1012,6 +1012,86 @@ public final class TabsWindow {
         focusSoon();
     }
 
+    /** Folds or unfolds many groups at once. "all": everything folded; "headings": groups open, sub-groups folded;
+     *  "none": everything open. About one label: "open" it and all in it; "inside": it open, its sub-groups folded;
+     *  "focus": it, what is in it and its group open, every other folded. The shown tab stays shown. */
+    void fold(String how, TerminalTab at) {
+        var needsLabel = how.equals("open") || how.equals("inside") || how.equals("focus");
+        if (!needsLabel && !how.equals("all") && !how.equals("headings") && !how.equals("none"))
+            throw new IllegalArgumentException("how=all, headings, none, open, inside or focus");
+        if (needsLabel && (at == null || !at.separator)) throw new IllegalArgumentException("how=" + how + " needs a group label");
+        var block = needsLabel ? group(at) : List.<TerminalTab>of();
+        for (var x : tabs) {
+            if (!x.separator) continue;
+            switch (how) {
+                case "all" -> x.collapsed = true;
+                case "headings" -> x.collapsed = x.sub;
+                case "none" -> x.collapsed = false;
+                case "open" -> { if (block.contains(x) || x == headOf(at)) x.collapsed = false; }
+                case "inside" -> { if (x == at || x == headOf(at)) x.collapsed = false; else if (block.contains(x)) x.collapsed = true; }
+                default -> x.collapsed = !(block.contains(x) || x == headOf(at));
+            }
+        }
+        Events.log("fold", "how", how, "head", at == null ? null : Events.tab(at));
+        refresh();
+        focusSoon();
+    }
+
+    /** The tabs a bulk hibernation is about: those under this label (every tab without one), or, with others, all the
+     *  rest; "the rest" without a label is what is outside the shown tab's group. Only live local tabs that are not pinned,
+     *  and never the shown tab among the rest. */
+    List<TerminalTab> sleepable(TerminalTab head, boolean others) {
+        var shown = selected();
+        var keep = head;
+        if (keep == null && others && shown != null && !heads(shown).isEmpty()) keep = heads(shown).getLast();
+        var block = keep == null ? List.<TerminalTab>of() : group(keep);
+        return tabs.stream().filter(t -> !t.separator && t.live() && t.local() && !t.pinned && !t.hibernating
+                && (others ? !block.contains(t) && t != shown : head == null || block.contains(t))).toList();
+    }
+
+    /** Puts many tabs to sleep, one after another. A tab whose claude is in the middle of a reply, or that has another
+     *  program running, is left awake. */
+    void hibernateMany(List<TerminalTab> which) {
+        if (which.isEmpty()) return;
+        which.forEach(t -> t.hibernating = true);
+        app.refreshAll();
+        var pids = which.stream().map(t -> t.connector.process.pid()).toList();
+        Thread.ofPlatform().daemon().name("hibernate-many").start(() -> {
+            var lines = ClaudeProbe.commandLines();
+            for (var i = 0; i < which.size(); i++) {
+                var t = which.get(i);
+                SavedTab saved = null;
+                try {
+                    var claude = ClaudeProbe.of(pids.get(i));
+                    var busy = claude.isPresent() ? !claude.get().idle() : running(t) != null;
+                    if (!busy) saved = t.snapshot(lines);
+                } catch (RuntimeException e) {
+                    System.err.println("fxterm-tabs: cannot hibernate " + t.id + ": " + e);
+                }
+                var s = saved;
+                Platform.runLater(() -> {
+                    t.hibernating = false;
+                    if (s != null && t.live() && !t.pinned) {
+                        if (app.reader.tab == t) app.reader.stop();
+                        app.history.record(s, "hibernated");
+                        t.sleep(s);
+                        if (t.owner != null && t == t.owner.selected()) t.owner.show(t);
+                    }
+                    app.refreshAll();
+                });
+            }
+        });
+    }
+
+    /** From a menu: says how many, and asks. */
+    void askHibernate(TerminalTab head, boolean others) {
+        var which = sleepable(head, others);
+        if (which.isEmpty()) return;
+        if (Ui.ask(stage, "Hibernate " + which.size() + (which.size() == 1 ? " tab?" : " tabs?"),
+                "Claude sessions resume when a tab is woken. Pinned tabs, a claude in the middle of a reply and a shell with a program running are left awake.",
+                "F2: hibernate    Esc: cancel")) hibernateMany(which);
+    }
+
     /** A new tab right after the shown one, so it lands in the same group (under the same separator). */
     void add() {
         var t = app.wire(TerminalTab.fresh(options, theme));

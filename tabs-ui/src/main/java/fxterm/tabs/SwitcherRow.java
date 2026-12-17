@@ -9,6 +9,8 @@ final class SwitcherRow {
     final String text, colour;
     final TerminalTab tab;
     final int number;
+    /** How deep the line sits in the tree (TreeLines); set where the list is built. */
+    int depth;
 
     SwitcherRow(Kind kind, String text, String colour, TerminalTab tab, int number) {
         this.kind = kind;

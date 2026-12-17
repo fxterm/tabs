@@ -111,8 +111,25 @@ public final class Sidebar {
         var undo = new MenuItem("Undo grouping  (the tabs' order and labels from before)");
         undo.setOnAction(x -> app.undoGrouping());
         undo.setDisable(app.grouped == null);
-        new ContextMenu(orgs, spaces, new SeparatorMenuItem(), parent, own, new SeparatorMenuItem(), undo)
+        var fold = new Menu("Fold");
+        fold.getItems().addAll(foldAll());
+        var sleep = new Menu("Hibernate");
+        sleep.getItems().addAll(item("All but the shown tab's group…", () -> app.askHibernate(null, true)),
+                item("All tabs…", () -> app.askHibernate(null, false)));
+        new ContextMenu(orgs, spaces, new SeparatorMenuItem(), parent, own, new SeparatorMenuItem(), undo, new SeparatorMenuItem(), fold, sleep)
                 .show(anchor, javafx.geometry.Side.TOP, 0, 0);
+    }
+
+    private static MenuItem item(String text, Runnable action) {
+        var m = new MenuItem(text);
+        m.setOnAction(e -> action.run());
+        return m;
+    }
+
+    private List<MenuItem> foldAll() {
+        return List.of(item("Collapse all", () -> app.fold("all", null)),
+                item("Show headings only (groups open, sub-groups folded)", () -> app.fold("headings", null)),
+                item("Expand all", () -> app.fold("none", null)));
     }
 
     /** The whole column: toolbar, list, buttons; with our own title bar above and a drag area below. */
@@ -262,7 +279,19 @@ public final class Sidebar {
         fresh.setOnAction(e -> app.app.moveGroupTo(app, t, null));
         moveTo.getItems().add(fresh);
         icon(moveTo, "↗");
-        return new ContextMenu(fold, hide, rename, colour, moveTo, group, level, new SeparatorMenuItem(), remove);
+        var kind = t.sub ? "sub-group" : "group";
+        var folding = new Menu("Fold more");
+        folding.getItems().add(item("Focus: open this " + kind + ", fold all others", () -> app.fold("focus", t)));
+        if (app.group(t).stream().skip(1).anyMatch(x -> x.separator))
+            folding.getItems().addAll(item("Fold its sub-groups", () -> app.fold("inside", t)), item("Open everything in it", () -> app.fold("open", t)));
+        folding.getItems().add(new SeparatorMenuItem());
+        folding.getItems().addAll(foldAll());
+        icon(folding, "▾");
+        var sleeping = new Menu("Hibernate");
+        sleeping.getItems().addAll(item("This " + kind + "'s tabs…", () -> app.askHibernate(t, false)),
+                item("All tabs outside this " + kind + "…", () -> app.askHibernate(t, true)));
+        icon(sleeping, "☾");
+        return new ContextMenu(fold, folding, sleeping, hide, rename, colour, moveTo, group, level, new SeparatorMenuItem(), remove);
     }
 
     static void icon(MenuItem item, String glyph) {

@@ -76,10 +76,10 @@ public class TwoLevelWindowTest {
         state = home.resolve("state.json");
         file("code/wsinfo.json", "{\"name\":\"code\",\"shortName\":\"code\",\"kind\":\"coding\"}");
         file("code/org1/prp/proj.json", "{\"name\":\"first\"}");
-        var app = start(false, "--quit-after", "45000");
+        var app = start(false, "--quit-after", "100000");
         try {
             scenario();
-            check(app.waitFor(90, TimeUnit.SECONDS), "Tabs quit by itself and saved");
+            check(app.waitFor(150, TimeUnit.SECONDS), "Tabs quit by itself and saved");
             var saved = Files.readString(state);
             check(saved.contains("\"sub\" : true"), "the saved file holds the levels");
             app = start(true);
@@ -96,6 +96,17 @@ public class TwoLevelWindowTest {
     }
 
     static String kept;
+
+    /** Waits until at least this many tabs are asleep. */
+    static boolean asleep(int atLeast) throws Exception {
+        for (var i = 0; i < 100; i++) {
+            var n = 0;
+            for (var t : tabs(0)) if (!t.path("separator").asBoolean() && !t.path("live").asBoolean()) n++;
+            if (n >= atLeast) return true;
+            Thread.sleep(200);
+        }
+        return false;
+    }
 
     static void scenario() throws Exception {
         var own = rows();
@@ -145,6 +156,26 @@ public class TwoLevelWindowTest {
         on("hideasleep", "first", ",\"on\":true");
         check(rows().contains("<beta>- a2- <alpha> a1"), "a group hiding them drops the sub-heading with nothing left: " + rows());
         on("hideasleep", "first", ",\"on\":false");
+
+        // fold many at once
+        ctl("{\"cmd\":\"fold\",\"how\":\"all\"}");
+        check(rows().contains("[first] o1- <beta>- a2- <alpha>- a1- a3- [org2] b1-"), "collapse all: " + rows());
+        ctl("{\"cmd\":\"fold\",\"how\":\"headings\"}");
+        check(rows().contains("[first] o1 <beta> a2- <alpha> a1- a3- [org2] b1"), "headings only: " + rows());
+        on("fold", "first", ",\"how\":\"open\"");
+        check(rows().contains("[first] o1 <beta> a2 <alpha> a1 a3"), "open everything in a group: " + rows());
+        on("fold", "first", ",\"how\":\"inside\"");
+        check(rows().contains("[first] o1 <beta> a2- <alpha> a1- a3-"), "fold a group's sub-groups: " + rows());
+        on("fold", "alpha", ",\"how\":\"focus\"");
+        check(rows().contains("[first] o1 <beta> a2- <alpha> a1 a3 [org2] b1-"), "focus on a sub-group: " + rows());
+        ctl("{\"cmd\":\"fold\",\"how\":\"none\"}");
+
+        // hibernate many: a label's tabs, then everything outside a label
+        var n = on("hibernate-many", "alpha", "").path("tabs").asInt();
+        check(n == 2, "a sub-group's two live tabs are put to sleep: " + n);
+        check(asleep(2), "they are asleep");
+        n = on("hibernate-many", "first", ",\"others\":true").path("tabs").asInt();
+        check(n >= 1, "all others: " + n);
 
         check(ctl("{\"cmd\":\"undo-grouping\"}").path("ok").asBoolean(), "undo answers ok");
         is(plain, rows(), "undo gives the plain list back");

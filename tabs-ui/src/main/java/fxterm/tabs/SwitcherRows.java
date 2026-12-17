@@ -36,6 +36,7 @@ final class SwitcherRows {
             if (t.separator) {
                 var head = new SwitcherRow(t.sub ? Kind.SUBGROUP : Kind.GROUP, t.shown(), w.colourOf(t), null, 0);
                 if (t.sub) {
+                    head.depth = group == null && groupName.isEmpty() ? 0 : 1;
                     sub = head;
                     subName = t.shown();
                 } else {
@@ -49,7 +50,9 @@ final class SwitcherRows {
                 if (sub != null) rows.add(sub);
                 group = null;
                 sub = null;
-                rows.add(new SwitcherRow(Kind.TAB, TabCell.plain(t.shown()), w.colourOf(t), t, numbers.get(t)));
+                var row = new SwitcherRow(Kind.TAB, TabCell.plain(t.shown()), w.colourOf(t), t, numbers.get(t));
+                row.depth = w.heads(t).size();
+                rows.add(row);
             }
         }
         return rows;

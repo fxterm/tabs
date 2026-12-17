@@ -36,6 +36,8 @@ The same menu groups in two levels. **Org, then repo** works from the workspace,
 
 A sub-group's label is small and indented. Folding a group folds its sub-groups, and each keeps its own fold; hiding hibernated tabs, colour and dragging work on both. To make one by hand, use "Insert sub-group above" in a tab's menu or `ctl separator sub=true`; a label's menu turns a group into a sub-group and back.
 
+Lines join the rows of a group and its sub-groups, in the list and in the Ctrl+Tab popup. To focus, a label's menu has **Fold more** (open only this one and fold all others, fold its sub-groups, open everything in it) and **Hibernate** (this group's tabs, or all tabs outside it). The ▤ folders menu has **Fold** (collapse all, headings only, expand all) and **Hibernate** (all tabs, or all but the shown tab's group). Hibernating many asks first, and leaves awake pinned tabs, a claude in the middle of a reply and a shell with a program running. From a script: `ctl fold how=all|headings|none|focus|inside|open [id=]` and `ctl hibernate-many [id=] [others=true]`.
+
 **Undo grouping**, in the same menu, puts the tabs and labels back as they were before the first grouping, even after you grouped twice (by parent, then by own folder). A tab or label you closed since stays closed, and a tab you opened since goes at the end. From a script: `fxterm-tabs ctl group-by-folder [parent=true|false]` and `fxterm-tabs ctl undo-grouping`.
 
 ### Opening a tab inside a group

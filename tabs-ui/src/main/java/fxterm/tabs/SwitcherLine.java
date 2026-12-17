@@ -35,6 +35,8 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
             case WINDOW -> window(r);
             case GROUP -> label(r.text.toUpperCase(Locale.ROOT), "-fx-text-fill: " + (r.colour != null ? r.colour : theme.colors.get(4))
                     + "; -fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 2 0 0 24;");
+            case SUBGROUP -> label(r.text, "-fx-text-fill: " + (r.colour != null ? r.colour : theme.colors.get(4))
+                    + "; -fx-font-size: 11; -fx-opacity: 0.85; -fx-padding: 0 0 0 38;");
             case TAB -> tab(r);
         });
         restyle();

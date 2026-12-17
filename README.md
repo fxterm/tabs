@@ -32,6 +32,10 @@ The **▤ folders** button under the list (beside "+" and "⎯ label") sorts eve
 
 Labels already in the list are replaced at once, with no question; a label with the same name as a folder keeps its colour. The labels are ordinary ones, so folding, colour, Zz and moving a group to another window work as before. It groups once, when you click: a tab that later changes folder stays where it is until you use the button again.
 
+The same menu groups in two levels. **Org, then repo** works from the workspace, the nearest folder that holds a `wsinfo.json`: the first folder below it is the group and the second the sub-group (`code\org\repo` goes under `org`, then `repo`). **Workspace, then org** puts the workspace on top and the org inside it. A project's name in its `prp/proj.json` is used where there is one. A sub-group appears only where a group has tabs of more than one of them, and the tabs exactly at the upper folder come first. Outside every workspace the parent folder is the group and the tab's own folder the sub-group. From a script: `fxterm-tabs ctl group-by-folder levels=org|workspace`.
+
+A sub-group's label is small and indented. Folding a group folds its sub-groups, and each keeps its own fold; hiding hibernated tabs, colour and dragging work on both. To make one by hand, use "Insert sub-group above" in a tab's menu or `ctl separator sub=true`; a label's menu turns a group into a sub-group and back.
+
 **Undo grouping**, in the same menu, puts the tabs and labels back as they were before the first grouping, even after you grouped twice (by parent, then by own folder). A tab or label you closed since stays closed, and a tab you opened since goes at the end. From a script: `fxterm-tabs ctl group-by-folder [parent=true|false]` and `fxterm-tabs ctl undo-grouping`.
 
 ### Opening a tab inside a group
@@ -42,7 +46,7 @@ Without `--group`, the tab goes into the group of the tab the launch came from. 
 
 The window is the one of the starting tab when it is known; with `--group`, the window that already has a label of that name (the starting tab's window first). A folded group opens for the new tab, and a new tab is never hidden by a group's Zz.
 
-`fxterm-tabs ctl whoami`, run inside a tab, answers that tab's id, window index, group (null when none) and folder.
+`fxterm-tabs ctl whoami`, run inside a tab, answers that tab's id, window index, group and sub-group (null when none) and folder.
 
 Tabs listens on no TCP port. A second launch (`open`, `run`, or none at all, which only brings the window forward) and every `ctl` command reach the running window through one Unix-domain socket file, `~/fxterm/tabs/run/ctl.sock`, which only this Windows user's processes can open; a socket file left by a crashed Tabs has nobody listening, so the launch then opens a window of its own.
 

@@ -292,20 +292,32 @@ public final class TabsWindow {
         return null;
     }
 
-    /** A separator, labelled by the user, placed above the given tab (or at the end). */
-    void insertSeparator(TerminalTab above) {
+    /** A separator, labelled by the user, placed above the given tab (or at the end); `sub`: the label of a sub-group. */
+    void insertSeparator(TerminalTab above, boolean sub) {
         var d = new TextInputDialog("");
         d.initOwner(stage);
         d.setTitle("Separator");
-        d.setHeaderText("Label for the separator (for example: work, code, asleep)");
+        d.setHeaderText(sub ? "Label for the sub-group (for example: a repository)" : "Label for the separator (for example: work, code, asleep)");
         d.showAndWait().filter(s -> !s.isBlank()).ifPresent(label -> {
             var sep = TerminalTab.separator(options, theme, label.strip());
+            sep.sub = sub;
             var i = above == null ? tabs.size() : tabs.indexOf(above);
             tabs.add(Math.max(0, i), sep);
             sep.owner = this;
+            fixLevels();
             refresh();
         });
         focusSoon();
+    }
+
+    /** A sub-group with no group above it (dragged to the top, or its group's label closed) is a group. */
+    void fixLevels() {
+        var grouped = false;
+        for (var x : tabs) {
+            if (!x.separator) continue;
+            if (x.sub && !grouped) x.sub = false;
+            grouped = true;
+        }
     }
 
     /** What the last grouping by folder changed, for undoing it (null: nothing to undo). */
@@ -318,31 +330,64 @@ public final class TabsWindow {
     void groupByFolder(boolean parent) {
         var real = realTabs();
         if (real.isEmpty()) return;
+        groupings++;
+        var groups = FolderGroups.plan(real.stream().map(TabsWindow::place).toList(), parent);
+        apply(groups.stream().map(g -> new TwoLevels.Group(g.label(), g.members(), List.of())).toList(), real,
+                "parent=" + parent);
+    }
+
+    /** Counts groupings and undos: a two-level grouping still reading the disk when another comes is dropped. */
+    private int groupings;
+
+    /** Groups every tab in two levels: org then repo, or (workspaceTop) workspace then org (TwoLevels). The workspaces and
+     *  project names are read off the FX thread, so the list changes a moment later; the future is done when it has. */
+    CompletableFuture<Void> groupInTwo(boolean workspaceTop) {
+        var done = new CompletableFuture<Void>();
+        var wheres = realTabs().stream().map(TabsWindow::place).filter(Objects::nonNull).toList();
+        var mine = ++groupings;
+        Thread.ofPlatform().daemon().name("two-level-grouping").start(() -> {
+            var reader = WsInfo.read(wheres);
+            Platform.runLater(() -> {
+                try {
+                    var real = realTabs();
+                    if (mine == groupings && !real.isEmpty() && app.windows.contains(this))
+                        apply(TwoLevels.plan(real.stream().map(TabsWindow::place).toList(), workspaceTop, reader), real,
+                                workspaceTop ? "workspace-org" : "org-repo");
+                    done.complete(null);
+                } catch (RuntimeException e) {
+                    System.err.println("fxterm-tabs: grouping failed: " + e);
+                    done.completeExceptionally(e);
+                }
+            });
+        });
+        return done;
+    }
+
+    private static String place(TerminalTab t) {
+        return t.remote != null ? null : t.where();
+    }
+
+    /** Puts the tabs under the labels of these groups, as groupByFolder describes. */
+    private void apply(List<TwoLevels.Group> groups, List<TerminalTab> real, String how) {
         var old = tabs.stream().filter(t -> t.separator).toList();
-        var groups = FolderGroups.plan(real.stream().map(t -> t.remote != null ? null : t.where()).toList(), parent);
         // a label already in the list is kept for its colour, each used once. Its fold and hidden-asleep setting belonged to
         // the tabs it held before, so they do not carry over: no tab, the shown one least, comes back out of sight.
         var spare = new ArrayList<>(old);
         var rebuilt = new ArrayList<TerminalTab>();
         var before = List.copyOf(tabs);
         var flags = new HashMap<TerminalTab, boolean[]>();
-        old.forEach(x -> flags.put(x, new boolean[] {x.collapsed, x.hideAsleep}));
+        old.forEach(x -> flags.put(x, new boolean[] {x.collapsed, x.hideAsleep, x.sub}));
         var made = new HashSet<TerminalTab>();
         for (var g : groups) {
-            // the same name by the rule the sorting uses: case counts except where paths ignore it
-            var head = spare.stream().filter(x -> FolderGroups.same(x.shown()).equals(FolderGroups.same(g.label()))).findFirst().orElse(null);
-            if (head == null) {
-                head = TerminalTab.separator(options, theme, g.label());
-                made.add(head);
-            } else spare.remove(head);
-            head.collapsed = false;
-            head.hideAsleep = false;
-            head.owner = this;
-            rebuilt.add(head);
+            rebuilt.add(label(g.label(), false, spare, made));
             g.members().forEach(i -> rebuilt.add(real.get(i)));
+            for (var s : g.subs()) {
+                rebuilt.add(label(s.label(), true, spare, made));
+                s.members().forEach(i -> rebuilt.add(real.get(i)));
+            }
         }
         var shown = selected();
-        Events.log("group-by-folder", "parent", parent, "groups", groups.size(), "tabs", real.size());
+        Events.log("group-by-folder", "how", how, "groups", groups.size(), "tabs", real.size());
         setRows(rebuilt, shown);
         // what is left in `spare` was taken out of the list by this grouping. Grouping again keeps the first snapshot, so one
         // Undo always goes back to how the list was before any grouping.
@@ -350,10 +395,27 @@ public final class TabsWindow {
         grouped = grouped == null ? step : grouped.then(step);
     }
 
+    /** The label row for a group: an old one of the same name (one of the same level first), else a new one. */
+    private TerminalTab label(String name, boolean sub, List<TerminalTab> spare, Set<TerminalTab> made) {
+        // the same name by the rule the sorting uses: case counts except where paths ignore it
+        var same = spare.stream().filter(x -> FolderGroups.same(x.shown()).equals(FolderGroups.same(name))).toList();
+        var head = same.stream().filter(x -> x.sub == sub).findFirst().orElse(same.isEmpty() ? null : same.getFirst());
+        if (head == null) {
+            head = TerminalTab.separator(options, theme, name);
+            made.add(head);
+        } else spare.remove(head);
+        head.sub = sub;
+        head.collapsed = false;
+        head.hideAsleep = false;
+        head.owner = this;
+        return head;
+    }
+
     /** Undo grouping: the rows as they were before the last grouping by folder, with the labels it replaced (and their
      *  fold and hidden-asleep settings). Tabs and labels closed or sent to another window since stay gone; tabs that came
      *  since go at the end. It goes back to before the first of any run of groupings; after it there is nothing more to undo. */
     void undoGrouping() {
+        groupings++;
         var u = grouped;
         if (u == null) return;
         grouped = null;
@@ -364,6 +426,7 @@ public final class TabsWindow {
             if (f == null) continue;
             row.collapsed = f[0];
             row.hideAsleep = f[1];
+            if (f.length > 2) row.sub = f[2];
             row.owner = this;
         }
         Events.log("undo-grouping", "rows", rows.size());
@@ -392,9 +455,10 @@ public final class TabsWindow {
         // the words being read are lit in one tab's terminal: choosing another tab ends the reading
         if (app.reader.tab != null && app.reader.tab != t) app.reader.stop();
         // a tab chosen in a folded group (by its number, from another tool) opens its group
-        if (folded(t) && headOf(t).collapsed) {
-            headOf(t).collapsed = false;
-            Events.log("expand", "head", Events.tab(headOf(t)), "because", Events.tab(t));
+        for (var head : heads(t)) {
+            if (!head.collapsed) continue;
+            head.collapsed = false;
+            Events.log("expand", "head", Events.tab(head), "because", Events.tab(t));
         }
         if (t.sleeping == null || options.wakeAll) start(t);
         content.getChildren().setAll(t.host);
@@ -703,7 +767,7 @@ public final class TabsWindow {
         for (var x : tabs) {
             s.append(x.separator ? 'S' : 'T').append(x.separator ? x.shown() : "").append('\u0001').append(x.where()).append('\u0001').append(x.live())
                     .append('\u0001').append(x.live() ? x.ramBytes >> 20 : 0).append('\u0001').append(x.color.get()).append('\u0001')
-                    .append(x.collapsed).append(x.hideAsleep).append(x == shownTab).append(x.hibernating)
+                    .append(x.collapsed).append(x.hideAsleep).append(x.sub).append(x == shownTab).append(x.hibernating)
                     .append(!x.separator && x.attention()).append('\n');
         }
         return s.toString();
@@ -732,17 +796,36 @@ public final class TabsWindow {
         move(t, at);
     }
 
-    /** The separator heading the group a tab is in, or null for a tab above every separator. */
+    /** The label directly over a row: for a tab the nearest label above it, for a sub-group's label the group's label
+     *  above it; null for a group's label and for a tab above every label. */
     TerminalTab headOf(TerminalTab t) {
-        for (var i = tabs.indexOf(t) - 1; i >= 0; i--) if (tabs.get(i).separator) return tabs.get(i);
+        if (t.separator && !t.sub) return null;
+        for (var i = tabs.indexOf(t) - 1; i >= 0; i--) {
+            var x = tabs.get(i);
+            if (x.separator && !(t.separator && x.sub)) return x;
+        }
         return null;
     }
 
-    /** True for a tab whose group is folded away. */
+    /** Every label over a row, the nearest first: none, one, or a sub-group's and its group's. */
+    List<TerminalTab> heads(TerminalTab t) {
+        var out = new ArrayList<TerminalTab>(2);
+        for (var h = headOf(t); h != null; h = headOf(h)) out.add(h);
+        return out;
+    }
+
+    /** True for a row that is folded away: a tab of a folded group or sub-group, or a sub-group's label in a folded
+     *  group (or one with nothing left to show because its group hides the hibernated tabs). */
     boolean folded(TerminalTab t) {
-        if (t.separator) return false;
-        var head = headOf(t);
-        return head != null && (head.collapsed || hiddenAsleep(t, head));
+        if (t.separator) {
+            var up = headOf(t);
+            if (up == null) return false;
+            if (up.collapsed) return true;
+            if (!up.hideAsleep || t.hideAsleep) return false;
+            var block = group(t);
+            return block.size() > 1 && block.stream().skip(1).allMatch(x -> hiddenAsleep(x, up));
+        }
+        return heads(t).stream().anyMatch(h -> h.collapsed || hiddenAsleep(t, h));
     }
 
     /** True for a hibernated tab that its group hides; the shown tab always stays in sight, so the list never loses
@@ -755,8 +838,7 @@ public final class TabsWindow {
      *  a group that hides those (unlike folded(), the shown tab gets no exemption here). */
     boolean inSight(TerminalTab t) {
         if (t.separator) return false;
-        var head = headOf(t);
-        return head == null || !(head.collapsed || (head.hideAsleep && !t.live()));
+        return heads(t).stream().noneMatch(h -> h.collapsed || (h.hideAsleep && !t.live()));
     }
 
     /** The tab in sight nearest to row i, below first, never `except`; when none is in sight, any real tab (null when
@@ -799,7 +881,7 @@ public final class TabsWindow {
      *  Otherwise it switches the group between hiding and showing. */
     void zz(TerminalTab head) {
         var sel = selected();
-        if (head.hideAsleep && sel != null && !sel.live() && headOf(sel) == head) {
+        if (head.hideAsleep && sel != null && !sel.live() && !sel.separator && heads(sel).contains(head)) {
             var next = nearestInSight(tabs.indexOf(sel), sel);
             if (next != null && inSight(next)) {
                 Events.log("hide-asleep-shown", "head", Events.tab(head), "tab", Events.tab(sel), "next", Events.tab(next));
@@ -814,14 +896,17 @@ public final class TabsWindow {
 
     /** Ctrl+Shift+Z: the same, for the group of the shown tab. */
     void toggleAsleepOfShown() {
-        var head = selected() == null ? null : headOf(selected());
-        if (head != null) zz(head);
+        if (selected() == null) return;
+        var over = heads(selected());
+        if (over.isEmpty()) return;
+        // the label that is already hiding (the outer one first), else the nearest
+        zz(over.reversed().stream().filter(h -> h.hideAsleep).findFirst().orElse(over.getFirst()));
     }
 
     /** Folds or unfolds a group. Folding the group of the shown tab shows the nearest tab still in sight. */
     void toggleGroup(TerminalTab head) {
         head.collapsed = !head.collapsed;
-        Events.log(head.collapsed ? "collapse" : "expand", "head", Events.tab(head), "size", group(head).size() - 1);
+        Events.log(head.collapsed ? "collapse" : "expand", "head", Events.tab(head), "size", tabCount(head));
         var shown = selected();
         if (head.collapsed && shown != null && folded(shown)) {
             var next = nearestInSight(tabs.indexOf(head), null);
@@ -834,27 +919,35 @@ public final class TabsWindow {
     /** Closing a group asks: remove only the label (its tabs stay, joining the group above), or close the group with
      *  all its tabs, or cancel. An empty group just goes. */
     void closeGroup(TerminalTab head) {
-        var inside = group(head).subList(1, group(head).size());
-        var choice = inside.isEmpty() ? 0 : Ui.closeGroup(stage, head.shown(), inside.size());
+        var block = group(head);
+        var inside = block.stream().filter(x -> !x.separator).toList();
+        var choice = block.size() == 1 ? 0 : Ui.closeGroup(stage, head.shown(), inside.size());
         Events.log("close-group", "head", Events.tab(head), "size", inside.size(), "choice", choice == 0 ? "label" : choice == 1 ? "all" : "cancel");
         if (choice < 0) return;
         if (choice == 1) {
             if (!TabsApp.okToEnd(stage, inside, "Closing the group ends its " + inside.size() + " tabs (they stay in History).")) return;
-            List.copyOf(inside).forEach(this::close);
+            // the sub-groups' labels first: nothing is left to hold once their tabs go
+            block.stream().skip(1).filter(x -> x.separator).forEach(this::drop);
+            inside.forEach(this::close);
         }
-        if (grouped != null) grouped = grouped.without(head);
-        tabs.remove(head);
+        drop(head);
+        fixLevels();
         refresh();
         focusSoon();
+    }
+
+    /** Takes a label out of the list; an undo does not bring it back. */
+    private void drop(TerminalTab label) {
+        if (grouped != null) grouped = grouped.without(label);
+        tabs.remove(label);
     }
 
     /** The colour a row shows: its own, else for a tab the colour of the label it sits under (null for none). */
     String colourOf(TerminalTab t) {
         if (t == null) return null;
         var own = t.color.get();
-        if (own != null || t.separator) return own;
-        var head = headOf(t);
-        return head == null ? null : head.color.get();
+        if (own != null) return own;
+        return heads(t).stream().map(h -> h.color.get()).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /** Colours the label and every tab under it alike: the tabs' own colours go, so they follow the label. */
@@ -863,32 +956,46 @@ public final class TabsWindow {
         refresh();
     }
 
-    /** A separator is the head of a group: it and the tabs under it, down to the next separator. */
+    /** A label and what it holds: a sub-group's runs to the next label of either level, a group's to the next group, its
+     *  sub-groups included. */
     List<TerminalTab> group(TerminalTab head) {
         var from = tabs.indexOf(head);
         var to = from + 1;
-        while (to < tabs.size() && !tabs.get(to).separator) to++;
+        while (to < tabs.size() && !(tabs.get(to).separator && (head.sub || !tabs.get(to).sub))) to++;
         return List.copyOf(tabs.subList(from, to));
     }
 
-    /** Moves a whole group, as one block, to before list row `at` (counted before the move). A drop inside the group
-     *  itself changes nothing; a drop in the middle of another group puts the block after that group's tab there,
-     *  which splits it, so the block goes to the end of that group instead. */
+    /** How many tabs a label holds. */
+    int tabCount(TerminalTab head) {
+        return (int) group(head).stream().filter(x -> !x.separator).count();
+    }
+
+    /** Where the block of a label may go when dropped before row `at`: a group only between groups, a sub-group only
+     *  between sub-groups or at the start or end of a group's own tabs. Elsewhere it goes to the nearer edge of what it
+     *  was dropped into, as a browser does, rather than splitting it. */
+    int slot(TerminalTab head, int at) {
+        if (at <= 0 || at >= tabs.size()) return Math.clamp(at, 0, tabs.size());
+        java.util.function.Predicate<TerminalTab> edge = x -> x.separator && (head.sub || !x.sub);
+        if (edge.test(tabs.get(at))) return at;
+        var start = at;
+        while (start > 0 && !edge.test(tabs.get(start))) start--;
+        var end = at;
+        while (end < tabs.size() && !edge.test(tabs.get(end))) end++;
+        // the tabs above every label are not a group: a block cannot go in among them, only after them
+        if (!edge.test(tabs.get(start))) return end;
+        // among a group's own tabs, before its label would take a sub-group out of that group: it goes after them
+        if (head.sub && !tabs.get(start).sub) return end;
+        return at - start <= end - at ? start : end;
+    }
+
+    /** Moves a whole group or sub-group, as one block, to before list row `at` (counted before the move). A drop inside
+     *  the block itself changes nothing. */
     void moveGroup(TerminalTab head, int at) {
         var block = group(head);
         var from = tabs.indexOf(head);
         if (at >= from && at <= from + block.size()) return;
-        // inside another group: to its nearer edge, before its label or after its last tab, as a browser does
-        if (at > 0 && at < tabs.size() && !tabs.get(at).separator) {
-            var start = at;
-            while (start > 0 && !tabs.get(start).separator) start--;
-            if (!tabs.get(start).separator) start = 0;
-            var end = at;
-            while (end < tabs.size() && !tabs.get(end).separator) end++;
-            // the tabs above every label are not a group: a group cannot go in among them, only after them
-            at = tabs.get(start).separator && at - start <= end - at ? start : end;
-            if (at >= from && at <= from + block.size()) return;
-        }
+        at = slot(head, at);
+        if (at >= from && at <= from + block.size()) return;
         if (at > from) at -= block.size();
         var shown = selected();
         Events.log("move-group", "head", Events.tab(head), "size", block.size(), "to", at);
@@ -900,6 +1007,7 @@ public final class TabsWindow {
         } finally {
             moving = false;
         }
+        fixLevels();
         refresh();
         focusSoon();
     }

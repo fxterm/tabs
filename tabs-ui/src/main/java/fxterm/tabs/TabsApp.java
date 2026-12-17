@@ -162,26 +162,45 @@ public final class TabsApp extends Application {
         to.stage.toFront();
     }
 
-    /** A whole group (its label and the tabs under it, in order) sent to another window, or to a new one when `to` is
-     *  null. The tabs keep running; the numbers of every window follow. */
+    /** A whole group or sub-group (its label and what is under it, in order) sent to another window, or to a new one when
+     *  `to` is null. The tabs keep running; the numbers of every window follow. */
     void moveGroupTo(TabsWindow from, TerminalTab head, TabsWindow to) {
-        var block = from.group(head);
-        var rest = new ArrayList<>(block);
-        if (to == null) {
-            var first = block.stream().filter(x -> !x.separator).findFirst().orElse(null);
-            if (first == null) return;
-            to = newWindow(first, Double.NaN, Double.NaN, from);
-            rest.remove(first);
-            // the label goes above the tab the window opened with, the others follow it
-            moveTo(head, to, 0);
-            rest.remove(head);
+        if (to != null) {
+            moveGroupAt(from, head, to, Integer.MAX_VALUE);
+            to.stage.toFront();
+            return;
         }
-        for (var x : rest) moveTo(x, to, Integer.MAX_VALUE);
+        var block = from.group(head);
+        var first = block.stream().filter(x -> !x.separator).findFirst().orElse(null);
+        if (first == null) return;
+        to = newWindow(first, Double.NaN, Double.NaN, from);
+        // what was above the tab the window opened with goes above it, the rest follows it
+        var k = block.indexOf(first);
+        for (var i = 0; i < block.size(); i++) if (i != k) moveTo(block.get(i), to, i < k ? i : Integer.MAX_VALUE);
+        to.fixLevels();
+        from.fixLevels();
+        to.refresh();
         to.stage.toFront();
+    }
+
+    /** The block of a label from one window into another, before row `at` there (or at the end). */
+    void moveGroupAt(TabsWindow from, TerminalTab head, TabsWindow to, int at) {
+        if (from == to) {
+            to.moveGroup(head, Math.min(at, to.tabs.size()));
+            return;
+        }
+        var block = from.group(head);
+        var place = at >= to.tabs.size() ? Integer.MAX_VALUE : to.slot(head, at);
+        for (var i = 0; i < block.size(); i++) moveTo(block.get(i), to, place == Integer.MAX_VALUE ? place : place + i);
+        to.fixLevels();
+        from.fixLevels();
+        to.refresh();
     }
 
     /** A window with no tabs left vanishes; the last one quits (saving, as closing does). */
     void emptied(TabsWindow w) {
+        // a label leaving a window that has already vanished must not count as another window emptying
+        if (!windows.contains(w)) return;
         if (windows.size() <= 1) {
             quit();
             return;

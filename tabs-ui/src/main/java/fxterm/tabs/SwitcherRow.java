@@ -3,7 +3,7 @@ package fxterm.tabs;
 /** One line of the switcher's list. `number` is a tab's number (the key that reaches it) or, on a window line, the window's. */
 final class SwitcherRow {
 
-    enum Kind { SECTION, WINDOW, GROUP, TAB }
+    enum Kind { SECTION, WINDOW, GROUP, SUBGROUP, TAB }
 
     final Kind kind;
     final String text, colour;

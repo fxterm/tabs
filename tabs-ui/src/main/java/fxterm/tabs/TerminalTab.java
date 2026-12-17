@@ -33,6 +33,8 @@ public final class TerminalTab {
     Runnable wake = () -> { };
     /** A separator row: a label that groups the tabs under it; it runs nothing and cannot be selected. */
     boolean separator;
+    /** A separator that heads a sub-group, inside the group above it. */
+    boolean sub;
     /** A separator's group folded away, as a tree node: its tabs are not shown, and it still moves as one. */
     boolean collapsed;
     /** A separator whose group hides its hibernated tabs (the live ones, and the shown one, stay in sight). */
@@ -132,6 +134,7 @@ public final class TerminalTab {
     static TerminalTab restored(Options o, TabbyTheme theme, SavedTab s) {
         if (s.separator) {
             var sep = separator(o, theme, s.customTitle != null ? s.customTitle : s.title);
+            sep.sub = s.sub;
             sep.collapsed = s.collapsed;
             sep.hideAsleep = s.hideAsleep;
             sep.color.set(s.color);
@@ -237,6 +240,7 @@ public final class TerminalTab {
             s.separator = true;
             s.title = shown();
             s.customTitle = shown();
+            s.sub = sub;
             s.collapsed = collapsed;
             s.hideAsleep = hideAsleep;
             s.color = color.get();

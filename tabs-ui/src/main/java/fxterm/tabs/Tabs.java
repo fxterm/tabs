@@ -84,13 +84,12 @@ public final class Tabs {
     /** Where a tab of this group goes: after its last tab; a group not there yet gets its label at the end. */
     static int at(TabsWindow w, String group) {
         if (group == null) return w.tabs.size();
-        var head = w.tabs.stream().filter(x -> x.separator && group.equals(x.shown())).findFirst().orElse(null);
+        var head = Placement.head(w, group);
         if (head == null) {
             head = TerminalTab.separator(w.options, w.theme, group);
             w.adopt(head);
             return w.tabs.size();
         }
-        var block = w.group(head);
-        return w.tabs.indexOf(block.getLast()) + 1;
+        return Placement.end(w, head);
     }
 }

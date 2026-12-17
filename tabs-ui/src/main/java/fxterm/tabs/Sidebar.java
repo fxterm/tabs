@@ -12,7 +12,7 @@ import littlejlib.vertbar.VertBar;
  *  past the window's height the list scrolls. Right-click a tab: rename, colour, close. */
 public final class Sidebar {
 
-    static final double ROW = 64, SEPARATOR_ROW = 30;
+    static final double ROW = 64, SEPARATOR_ROW = 30, SUB_ROW = 22;
     static final Map<String, Integer> COLOURS = new LinkedHashMap<>();
 
     static {
@@ -81,8 +81,8 @@ public final class Sidebar {
         var small = Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8; -fx-padding: 4 6 8 6;";
         plus.setMinWidth(Region.USE_PREF_SIZE);
         var separatorButton = button("⎯ label", small, "New separator: a label that groups the tabs under it (drag it into place)",
-                e -> app.insertSeparator(null));
-        var byFolder = button("▤ folders", small, "Group the tabs by their folder path: one labelled group per folder", null);
+                e -> app.insertSeparator(null, false));
+        var byFolder = button("▤ folders", small, "Group the tabs by their folders: two levels (org and repo, or workspace and org), or one", null);
         byFolder.setOnAction(e -> foldersMenu(byFolder));
         var row = new HBox(0, plus, separatorButton, byFolder);
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -98,8 +98,12 @@ public final class Sidebar {
         return b;
     }
 
-    /** The ▤ folders menu, above its button: group by the parent folder or the tab's own, or undo the last grouping. */
+    /** The ▤ folders menu, above its button: group in two levels, or by one folder, or undo the last grouping. */
     private void foldersMenu(Button anchor) {
+        var orgs = new MenuItem("Org, then repo  (code\\org\\repo → org / repo)");
+        orgs.setOnAction(x -> app.groupInTwo(false));
+        var spaces = new MenuItem("Workspace, then org  (code\\org\\repo → code / org)");
+        spaces.setOnAction(x -> app.groupInTwo(true));
         var parent = new MenuItem("By parent folder  (C:\\code\\org\\repo → org)");
         parent.setOnAction(x -> app.groupByFolder(true));
         var own = new MenuItem("By the tab's own folder  (C:\\code\\org\\repo → repo)");
@@ -107,7 +111,8 @@ public final class Sidebar {
         var undo = new MenuItem("Undo grouping  (the tabs' order and labels from before)");
         undo.setOnAction(x -> app.undoGrouping());
         undo.setDisable(app.grouped == null);
-        new ContextMenu(parent, own, new SeparatorMenuItem(), undo).show(anchor, javafx.geometry.Side.TOP, 0, 0);
+        new ContextMenu(orgs, spaces, new SeparatorMenuItem(), parent, own, new SeparatorMenuItem(), undo)
+                .show(anchor, javafx.geometry.Side.TOP, 0, 0);
     }
 
     /** The whole column: toolbar, list, buttons; with our own title bar above and a drag area below. */
@@ -134,7 +139,7 @@ public final class Sidebar {
 
     /** The list as tall as the rows in sight. */
     void fit() {
-        var height = app.tabs.stream().mapToDouble(t -> t.separator ? SEPARATOR_ROW : app.folded(t) ? 0 : ROW).sum() + 6;
+        var height = app.tabs.stream().mapToDouble(t -> app.folded(t) ? 0 : !t.separator ? ROW : t.sub ? SUB_ROW : SEPARATOR_ROW).sum() + 6;
         if (list.getPrefHeight() != height) list.setPrefHeight(height);
     }
 
@@ -195,9 +200,12 @@ public final class Sidebar {
         icon(below, "↧");
         icon(others, "⊠");
         var group = new MenuItem("Insert separator above…");
-        group.setOnAction(e -> app.insertSeparator(t));
+        group.setOnAction(e -> app.insertSeparator(t, false));
         icon(group, "\u2014");
-        return new ContextMenu(copyDir, copyCmd, new SeparatorMenuItem(), rename, colour, duplicate, pin, cancelWarn, sleep, moveTo, group,
+        var subGroup = new MenuItem("Insert sub-group above…");
+        subGroup.setOnAction(e -> app.insertSeparator(t, true));
+        icon(subGroup, "-");
+        return new ContextMenu(copyDir, copyCmd, new SeparatorMenuItem(), rename, colour, duplicate, pin, cancelWarn, sleep, moveTo, group, subGroup,
                 new SeparatorMenuItem(), close, above, below, others);
     }
 
@@ -224,8 +232,12 @@ public final class Sidebar {
         rename.setOnAction(e -> rename(t));
         icon(rename, "\u270E");
         var group = new MenuItem("Insert separator above…");
-        group.setOnAction(e -> app.insertSeparator(t));
+        group.setOnAction(e -> app.insertSeparator(t, false));
         icon(group, "\u2014");
+        var level = new MenuItem(t.sub ? "Make it a group" : "Make it a sub-group of the group above");
+        level.setOnAction(e -> { t.sub = !t.sub; app.fixLevels(); app.refresh(); });
+        level.setDisable(!t.sub && app.tabs.stream().limit(app.tabs.indexOf(t)).noneMatch(x -> x.separator));
+        icon(level, t.sub ? "⇤" : "⇥");
         var remove = new MenuItem("Close group (choose: keep its tabs or close them)");
         remove.setOnAction(e -> app.closeGroup(t));
         icon(remove, "\u2715");
@@ -250,7 +262,7 @@ public final class Sidebar {
         fresh.setOnAction(e -> app.app.moveGroupTo(app, t, null));
         moveTo.getItems().add(fresh);
         icon(moveTo, "↗");
-        return new ContextMenu(fold, hide, rename, colour, moveTo, group, new SeparatorMenuItem(), remove);
+        return new ContextMenu(fold, hide, rename, colour, moveTo, group, level, new SeparatorMenuItem(), remove);
     }
 
     static void icon(MenuItem item, String glyph) {

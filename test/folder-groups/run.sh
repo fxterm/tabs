@@ -7,4 +7,6 @@ SRC="$(cygpath -w "$(realpath "$ROOT/tabs-ui/src/main/java/fxterm/tabs")")"
 OUT="$(mktemp -d)"; WOUT="$(cygpath -w "$OUT")"
 trap 'rm -rf "$OUT"' EXIT
 javac -d "$WOUT" "$SRC\\FolderGroups.java" "$(cygpath -w "$HERE/FolderGroupsTest.java")" || { echo "HARNESS: compile failed"; exit 2; }
-java -cp "$WOUT" fxterm.tabs.FolderGroupsTest
+java -cp "$WOUT" fxterm.tabs.FolderGroupsTest || exit 1
+javac -d "$WOUT" "$SRC\\FolderGroups.java" "$SRC\\TwoLevels.java" "$(cygpath -w "$HERE/TwoLevelsTest.java")" || { echo "HARNESS: compile failed"; exit 2; }
+java -cp "$WOUT" fxterm.tabs.TwoLevelsTest

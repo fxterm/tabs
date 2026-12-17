@@ -163,11 +163,8 @@ public final class TabCell extends ListCell<TerminalTab> {
                 // within this window it is a reorder (taking the tab out first shifts the rows below it up by one);
                 // from another window the tab moves here, still running
                 if (tab.owner == side.app) side.app.drop(tab, getIndex(), after);
-                else if (tab.separator) {
-                    // a group goes to the other window whole, in its order
-                    var block = tab.owner.group(tab);
-                    for (var i = 0; i < block.size(); i++) side.app.app.moveTo(block.get(i), side.app, at == Integer.MAX_VALUE ? at : at + i);
-                }
+                // a group goes to the other window whole, in its order
+                else if (tab.separator) side.app.app.moveGroupAt(tab.owner, tab, side.app, at);
                 else side.app.app.moveTo(tab, side.app, at);
                 Events.log("dropped", "tab", Events.tab(tab));
                 e.setDropCompleted(true);
@@ -201,6 +198,8 @@ public final class TabCell extends ListCell<TerminalTab> {
                 e.consume();
             }
         });
+        // in a narrow list the name shortens, not the count of hidden or hibernated tabs
+        zz.setMinWidth(Region.USE_PREF_SIZE);
         sepRow = new HBox(6, arrow, sepLabel, sepLine, zz);
         sepRow.setAlignment(Pos.CENTER_LEFT);
         // a click on a label (not the end of a drag) folds or unfolds its group
@@ -248,15 +247,19 @@ public final class TabCell extends ListCell<TerminalTab> {
         }
         if (t.separator) {
             // an arrow, the label (with how many tabs it holds while folded), a line after it
-            var inside = side.app.group(t).size() - 1;
+            var inside = side.app.tabCount(t);
             // the label, its arrow and its line take the group's colour, which the tabs under it wear as their side bar
-            var group = t.color.get() != null ? t.color.get() : side.theme.colors.get(4);
-            sepLabel.setStyle("-fx-text-fill: " + group + "; -fx-font-size: 11.5; -fx-font-weight: bold;");
-            arrow.setStyle("-fx-text-fill: " + group + "; -fx-font-size: 12; -fx-min-width: 12;");
-            sepLine.setStyle("-fx-background-color: " + (t.color.get() != null ? group : "rgba(128,128,128,0.35)")
+            var own = side.app.colourOf(t);
+            var group = own != null ? own : side.theme.colors.get(4);
+            var sub = t.sub;
+            // a sub-group's heading is light: indented, smaller, as written, without the line
+            sepLabel.setStyle("-fx-text-fill: " + group + (sub ? "; -fx-font-size: 11; -fx-opacity: 0.85;" : "; -fx-font-size: 11.5; -fx-font-weight: bold;"));
+            arrow.setStyle("-fx-text-fill: " + group + (sub ? "; -fx-font-size: 10; -fx-min-width: 10;" : "; -fx-font-size: 12; -fx-min-width: 12;"));
+            sepLine.setVisible(!sub);
+            sepLine.setStyle("-fx-background-color: " + (own != null ? group : "rgba(128,128,128,0.35)")
                     + "; -fx-min-height: 1; -fx-max-height: 1; -fx-pref-height: 1;");
             arrow.setText(t.collapsed ? "▸" : "▾");
-            sepLabel.setText(t.shown().toUpperCase(Locale.ROOT) + (t.collapsed ? "  (" + inside + ")" : ""));
+            sepLabel.setText((sub ? t.shown() : t.shown().toUpperCase(Locale.ROOT)) + (t.collapsed ? "  (" + inside + ")" : ""));
             // Zz: this group's hibernated tabs. Hidden ones are counted on the header, so they are never silently gone;
             // a click shows or hides them. Nothing shows for a group with none that is not hiding any.
             var asleep = side.app.asleepIn(t);
@@ -266,7 +269,7 @@ public final class TabCell extends ListCell<TerminalTab> {
             if (showZz) {
                 var hiding = t.hideAsleep;
                 zz.setText(hiding ? "Zz " + asleep[1] + " hidden" : "Zz " + asleep[0]);
-                zz.setStyle("-fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 0 6 0 6; -fx-background-radius: 8; -fx-cursor: hand; "
+                zz.setStyle("-fx-font-size: " + (sub ? 10 : 11) + "; -fx-font-weight: bold; -fx-padding: 0 6 0 6; -fx-background-radius: 8; -fx-cursor: hand; "
                         + (hiding ? "-fx-background-color: " + group + "; -fx-text-fill: " + side.theme.background + ";"
                                   : "-fx-text-fill: " + group + "; -fx-opacity: 0.75; -fx-border-color: " + group + "; -fx-border-radius: 8;"));
                 zz.setTooltip(new Tooltip(hiding ? "Showing only the live tabs; click to show the " + asleep[0] + " hibernated ones too"
@@ -276,10 +279,11 @@ public final class TabCell extends ListCell<TerminalTab> {
             sepTip.setText((t.collapsed ? "Click to show its " + inside + " tabs" : "Click to fold this group") + "; drag to move the group");
             setTooltip(null);
             setGraphic(sepRow);
-            setPrefHeight(Sidebar.SEPARATOR_ROW);
-            setMinHeight(Sidebar.SEPARATOR_ROW);
-            setMaxHeight(Sidebar.SEPARATOR_ROW);
-            setStyle("-fx-padding: 0 6 0 8; -fx-background-color: -tabs-wash;");
+            var height = sub ? Sidebar.SUB_ROW : Sidebar.SEPARATOR_ROW;
+            setPrefHeight(height);
+            setMinHeight(height);
+            setMaxHeight(height);
+            setStyle("-fx-padding: 0 6 0 " + (sub ? 22 : 8) + "; -fx-background-color: -tabs-wash;");
             return;
         }
         setPrefHeight(Sidebar.ROW);

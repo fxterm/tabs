@@ -24,9 +24,9 @@ public final class Control {
                                                      group (made at the end of the window when there is none). from=<tab id>: in
                                                      the group of that tab (the launcher sends its FXTERM_TABS_TAB); without
                                                      either, the end of the window
-              separator title= [at=] [window=]       a separator row at index at (end if left out)
+              separator title= [at=] [window=] [sub=true]  a separator row at index at (end if left out); sub: a sub-group's
               select id=                             show that tab
-              move id= to= [window=]                 to index `to` of its window, or of another window
+              move id= to= [window=]                 to index `to` of its window, or of another window (a label takes its group along)
               drag id= row= [after=true|false]        as a mouse drop on list row `row` (top or bottom half)
               rename id= title=                      (empty title: the program's own title again)
               collapse id=<label> [on=true|false]     fold or unfold a group (toggles without on=)
@@ -45,6 +45,7 @@ public final class Control {
                                                      (default 30000, max 600000). Waits on its own thread, holds up nothing. A read
               scroll id= by=<lines>|top=true|bottom=true
               group-by-folder [window=0] [parent=true]  group the window's tabs by folder (parent=false: by the tab's own folder)
+              group-by-folder levels=org|workspace   in two levels: org then repo, or workspace then org
               undo-grouping [window=0]               undo the last group-by-folder (ok false when there is nothing to undo)
               hibernate id=   wake id=   close id=
               show [window=]                         bring a window forward (what a bare `fxterm-tabs` launch does)
@@ -54,7 +55,7 @@ public final class Control {
               switcher [window=0] [step=1] [query=]  open the Ctrl+Tab popup, optionally with text typed in its box
               switcher-shot file=<png>               a picture of the open popup;  switcher-close  closes it;  switcher-key spec=  a key to it
               attention [on|off]                    a bell on the calling tab (run inside it): rings once, asks the user to switch to it; off takes it away
-              whoami                                 run inside a tab: its id, window index, group (null when none), folder; read-only, about the caller only
+              whoami                                 run inside a tab: its id, window index, group and subgroup (null when none), folder; read-only, about the caller only
               window-name [window=0] name=           name a window (empty: Window N);  window-colour [window=0] colour=#rrggbb (empty or none: no colour)
               events [n=20]                          the last events from the event log
               gfx                                    graphics memory: the texture pool (used, limit), the screen each live tab holds (estimate),
@@ -218,6 +219,7 @@ public final class Control {
         if (!cmd.equals("screen") && !cmd.equals("tail") && !cmd.equals("lag") && !cmd.equals("gfx")) Events.log("ctl", "request", req);
         if (cmd.equals("wait")) return Wait.run(app, req).toString();
         if (cmd.equals("release")) return GfxView.release(app).toString();
+        if (cmd.equals("group-by-folder") && req.has("levels")) return groupInTwo(app, req).toString();
         Platform.runLater(() -> {
             try {
                 var out = JSON.createObjectNode().put("ok", true);
@@ -233,6 +235,30 @@ public final class Control {
             return JSON.writeValueAsString(out);
         } catch (Exception e) {
             return "{\"ok\":false,\"error\":\"timed out\"}";
+        }
+    }
+
+    /** The two-level grouping reads the disk first, so it is answered when the list has changed, not on the FX thread. */
+    static ObjectNode groupInTwo(TabsApp app, JsonNode r) {
+        var result = new CompletableFuture<Void>();
+        Platform.runLater(() -> {
+            try {
+                var levels = r.path("levels").asText();
+                if (!levels.equals("org") && !levels.equals("workspace")) throw new IllegalArgumentException("levels=org or levels=workspace");
+                window(app, r).groupInTwo(levels.equals("workspace")).whenComplete((v, e) -> {
+                    if (e == null) result.complete(null); else result.completeExceptionally(e);
+                });
+            } catch (RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        });
+        try {
+            result.get(15, TimeUnit.SECONDS);
+            return JSON.createObjectNode().put("ok", true);
+        } catch (ExecutionException e) {
+            return JSON.createObjectNode().put("ok", false).put("error", String.valueOf(e.getCause().getMessage()));
+        } catch (InterruptedException | TimeoutException e) {
+            return JSON.createObjectNode().put("ok", false).put("error", "timed out");
         }
     }
 
@@ -264,15 +290,17 @@ public final class Control {
             case "show" -> front(window(app, r));
             case "whoami" -> {
                 var t = caller(app, r);
-                var head = t.owner.headOf(t);
                 out.put("id", t.id).put("window", app.windows.indexOf(t.owner)).put("title", t.shown()).put("folder", t.where());
-                if (head == null) out.putNull("group"); else out.put("group", head.shown());
+                out.putNull("group").putNull("subgroup");
+                for (var head : t.owner.heads(t)) out.put(head.sub ? "subgroup" : "group", head.shown());
             }
             case "separator" -> {
                 var w = window(app, r);
                 var sep = TerminalTab.separator(app.options, app.theme, need(r, "title"));
                 w.tabs.add(Math.clamp(r.path("at").asInt(w.tabs.size()), 0, w.tabs.size()), sep);
                 sep.owner = w;
+                sep.sub = r.path("sub").asBoolean(false);
+                w.fixLevels();
                 w.refresh();
                 out.put("id", sep.id);
             }
@@ -280,7 +308,8 @@ public final class Control {
             case "move" -> {
                 var t = tab(app, r);
                 var to = r.path("to").asInt();
-                if (r.has("window")) app.moveTo(t, window(app, r), to);
+                if (r.has("window") && t.separator && window(app, r) != t.owner) app.moveGroupAt(t.owner, t, window(app, r), to);
+                else if (r.has("window")) app.moveTo(t, window(app, r), to);
                 else t.owner.move(t, to);
             }
             case "drag" -> { var t = tab(app, r); t.owner.drop(t, r.path("row").asInt(), r.path("after").asBoolean(false)); }
@@ -333,7 +362,7 @@ public final class Control {
             }
             case "hibernate" -> { var t = tab(app, r); t.owner.hibernate(t); }
             case "wake" -> { var t = tab(app, r); t.owner.wake(t); }
-            case "close" -> { var t = tab(app, r); t.owner.close(t); }
+            case "close" -> { var t = tab(app, r); var w = t.owner; w.close(t); if (t.separator) { w.fixLevels(); w.refresh(); } }
             case "window-new" -> out.put("window", app.windows.indexOf(app.newWindow(null, Double.NaN, Double.NaN, app.windows.getFirst())));
             case "shot" -> Snapshot.write(window(app, r).scene, need(r, "file"));
             case "attention" -> {
@@ -389,7 +418,11 @@ public final class Control {
             var tabs = wn.putArray("tabs");
             for (var t : w.tabs) {
                 var n = tabs.addObject().put("id", t.id).put("index", w.tabs.indexOf(t)).put("title", t.shown());
-                if (t.separator) { n.put("separator", true).put("collapsed", t.collapsed).put("hideAsleep", t.hideAsleep); continue; }
+                if (t.separator) {
+                    n.put("separator", true).put("sub", t.sub).put("collapsed", t.collapsed).put("hideAsleep", t.hideAsleep);
+                    if (w.folded(t)) n.put("folded", true);
+                    continue;
+                }
                 if (w.folded(t)) n.put("folded", true);
                 n.put("folder", t.where()).put("live", t.live()).put("selected", t == w.selected()).put("color", t.color.get()).put("attention", t.attention());
                 if (t.local()) n.put("pid", t.connector.process.pid());

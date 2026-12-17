@@ -11,6 +11,8 @@ public final class SavedTab {
     public List<String> claudeArgs = new ArrayList<>();
     /** A separator: no program, just a label (title) that groups the tabs under it. */
     public boolean separator;
+    /** A separator that heads a sub-group. A Tabs from before reads it as a group of its own. */
+    public boolean sub;
     /** Never hibernated automatically. */
     public boolean pinned;
     /** A separator whose group was folded away. */

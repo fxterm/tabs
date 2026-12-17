@@ -29,27 +29,30 @@ final class SwitcherRows {
 
     private static List<SwitcherRow> window(TabsWindow w, boolean live, List<String> tokens, Map<TerminalTab, Integer> numbers) {
         var rows = new ArrayList<SwitcherRow>();
-        var head = (SwitcherRow) null;
-        var group = new ArrayList<SwitcherRow>();
-        var headName = "";
+        // a heading is written only when a tab under it is
+        SwitcherRow group = null, sub = null;
+        String groupName = "", subName = "";
         for (var t : w.tabs) {
             if (t.separator) {
-                flush(rows, head, group);
-                headName = t.shown();
-                head = new SwitcherRow(Kind.GROUP, t.shown(), t.color.get(), null, 0);
-                group = new ArrayList<>();
-            } else if (t.live() == live && numbers.containsKey(t) && matches(tokens, numbers.get(t), t, headName, w)) {
-                group.add(new SwitcherRow(Kind.TAB, TabCell.plain(t.shown()), w.colourOf(t), t, numbers.get(t)));
+                var head = new SwitcherRow(t.sub ? Kind.SUBGROUP : Kind.GROUP, t.shown(), w.colourOf(t), null, 0);
+                if (t.sub) {
+                    sub = head;
+                    subName = t.shown();
+                } else {
+                    group = head;
+                    groupName = t.shown();
+                    sub = null;
+                    subName = "";
+                }
+            } else if (t.live() == live && numbers.containsKey(t) && matches(tokens, numbers.get(t), t, groupName + " " + subName, w)) {
+                if (group != null) rows.add(group);
+                if (sub != null) rows.add(sub);
+                group = null;
+                sub = null;
+                rows.add(new SwitcherRow(Kind.TAB, TabCell.plain(t.shown()), w.colourOf(t), t, numbers.get(t)));
             }
         }
-        flush(rows, head, group);
         return rows;
-    }
-
-    private static void flush(List<SwitcherRow> into, SwitcherRow head, List<SwitcherRow> group) {
-        if (group.isEmpty()) return;
-        if (head != null) into.add(head);
-        into.addAll(group);
     }
 
     /** A number fits a tab whose number starts with it; any other word fits if it is in the tab's name or folder, or in the

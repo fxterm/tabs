@@ -12,7 +12,6 @@ public final class Main {
     static final long MAX_LOG = 10L << 20;
 
     public static void main(String[] args) throws IOException {
-        VertBar.prepare();
         var list = List.of(WinArgs.of(args));
         // `fxterm-tabs ctl ...` talks to the running Tabs and prints its JSON reply (see Control)
         if (!list.isEmpty() && list.getFirst().equals("ctl")) System.exit(Control.client(list.subList(1, list.size())));
@@ -28,6 +27,8 @@ public final class Main {
         if (request != null && Control.join(request)) System.exit(0);
         TabsApp.request = request;
         var options = request == null ? args : new String[0];
+        // only for a window: `ctl` and a launch handed to a running Tabs load nothing of JavaFX
+        VertBar.prepare();
         javafx.application.Application.launch(TabsApp.class, options);
     }
 

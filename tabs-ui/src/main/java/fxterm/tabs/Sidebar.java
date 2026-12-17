@@ -56,7 +56,19 @@ public final class Sidebar {
         separatorButton.setStyle(Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8;");
         separatorButton.setTooltip(new Tooltip("New separator: a label that groups the tabs under it (drag it into place)"));
         separatorButton.setOnAction(e -> app.insertSeparator(null));
-        addButtons = new HBox(0, plus, separatorButton);
+        // and one that sorts every tab into a group by its folder path
+        var byFolder = new Button("▤ folders");
+        byFolder.setFocusTraversable(false);
+        byFolder.setStyle(Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8;");
+        byFolder.setTooltip(new Tooltip("Group the tabs by their folder path: one labelled group per folder"));
+        byFolder.setOnAction(e -> {
+            var parent = new MenuItem("By parent folder  (C:\\code\\org\\repo → org)");
+            parent.setOnAction(x -> app.groupByFolder(true));
+            var own = new MenuItem("By the tab's own folder  (C:\\code\\org\\repo → repo)");
+            own.setOnAction(x -> app.groupByFolder(false));
+            new ContextMenu(parent, own).show(byFolder, javafx.geometry.Side.TOP, 0, 0);
+        });
+        addButtons = new HBox(0, plus, separatorButton, byFolder);
         addButtons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         // a tab dropped on the list but below the last tab goes to the end; from another window too
         list.setOnDragOver(e -> {

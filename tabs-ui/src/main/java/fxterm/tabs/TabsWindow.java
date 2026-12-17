@@ -308,6 +308,47 @@ public final class TabsWindow {
         focusSoon();
     }
 
+    /** Groups every tab by its folder path: one separator per folder (named after the folder; when two folders share a
+     *  name, with the folder above it), the tabs under it in their present order, groups in the order their first tab
+     *  had. Separators already in the list are replaced, but one whose label is wanted again keeps its colour and
+     *  fold. Nothing is started, stopped or moved between windows; the shown tab stays shown. */
+    void groupByFolder(boolean parent) {
+        var real = realTabs();
+        if (real.isEmpty()) return;
+        var old = tabs.stream().filter(t -> t.separator).toList();
+        if (!old.isEmpty()) {
+            var ask = new Alert(Alert.AlertType.CONFIRMATION, "The " + old.size() + " group label" + (old.size() == 1 ? "" : "s")
+                    + " in this window will be replaced by one label per folder.", ButtonType.OK, ButtonType.CANCEL);
+            ask.initOwner(stage);
+            ask.setTitle("Group by folder");
+            ask.setHeaderText("Group the tabs by their folder?");
+            if (ask.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        }
+        var groups = FolderGroups.plan(real.stream().map(TerminalTab::where).toList(), parent);
+        // a label already in the list is kept (its colour and fold), each used once
+        var spare = new ArrayList<>(old);
+        var rebuilt = new ArrayList<TerminalTab>();
+        for (var g : groups) {
+            var head = spare.stream().filter(x -> x.shown().equalsIgnoreCase(g.label())).findFirst().orElse(null);
+            if (head == null) head = TerminalTab.separator(options, theme, g.label());
+            else spare.remove(head);
+            head.owner = this;
+            rebuilt.add(head);
+            g.members().forEach(i -> rebuilt.add(real.get(i)));
+        }
+        var shown = selected();
+        Events.log("group-by-folder", "parent", parent, "groups", groups.size(), "tabs", real.size());
+        moving = true;
+        try {
+            tabs.setAll(rebuilt);
+            list.getSelectionModel().select(shown);
+        } finally {
+            moving = false;
+        }
+        refresh();
+        focusSoon();
+    }
+
     /** Shows a tab. A new tab starts here; a sleeping one shows what waking it would run and waits to be asked
      *  (see wake), so a restored session starts only for a tab the user actually wants back. */
     void show(TerminalTab t) {

@@ -54,16 +54,35 @@ final class FolderGroups {
         return out;
     }
 
-    /** The list as it was before a grouping, after the grouping and what happened since: every row of `before` that is
-     *  still here (a label, which grouping took out, always), in its old place; then the rows that are new since (not in
-     *  `before`, and not a label the grouping made), in the order they have now. A tab closed or sent to another window
-     *  since is not brought back. */
-    static <T> List<T> restoreOrder(List<T> before, List<T> now, Collection<T> made, Predicate<T> isLabel) {
-        var here = new HashSet<>(now);
-        var out = new LinkedHashSet<T>();
-        for (var x : before) if (isLabel.test(x) || here.contains(x)) out.add(x);
-        for (var x : now) if (!made.contains(x)) out.add(x);
-        return List.copyOf(out);
+    /** What a grouping changed, kept for undoing it: the rows as they were (`before`), the labels the grouping made
+     *  (`made`), the old labels it took out and did not reuse (`dropped`), and the settings of the old labels (`flags`:
+     *  folded, hides asleep) it changed. */
+    record Undo<T>(List<T> before, Set<T> made, Set<T> dropped, Map<T, boolean[]> flags) {
+
+        /** The rows after undoing, given the rows now: each row of `before` that is still here, in its old place, and the
+         *  labels the grouping dropped (nothing else could have closed or moved them); then the rows that came since (not
+         *  in `before`, not a label the grouping made), in their present order. A tab or label closed or sent to another
+         *  window since stays gone. */
+        List<T> restore(List<T> now) {
+            var here = new HashSet<>(now);
+            var out = new LinkedHashSet<T>();
+            for (var x : before) if (here.contains(x) || dropped.contains(x)) out.add(x);
+            for (var x : now) if (!made.contains(x)) out.add(x);
+            return List.copyOf(out);
+        }
+
+        /** The same without a row that has gone (closed, or sent to another window), so it is not held on to. */
+        Undo<T> without(T gone) {
+            var rows = new ArrayList<>(before);
+            rows.remove(gone);
+            var settings = new HashMap<>(flags);
+            settings.remove(gone);
+            var m = new HashSet<>(made);
+            m.remove(gone);
+            var d = new HashSet<>(dropped);
+            d.remove(gone);
+            return new Undo<>(List.copyOf(rows), m, d, settings);
+        }
     }
 
     /** Gives every label that another one also has a longer text: its name under its parent, or its whole path. */

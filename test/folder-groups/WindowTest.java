@@ -108,8 +108,8 @@ public class WindowTest {
         check(g.stream().filter(x -> x.startsWith("[")).toList().equals(List.of(g.getFirst(), "[alpha]", "[beta]", "[gamma]")) && !g.contains("[org1]"), "by own folder: the labels are the tabs' own folders: " + g);
         check(g.subList(g.indexOf("[alpha]") + 1, g.indexOf("[alpha]") + 3).equals(List.of("a1", "a3")), "alpha holds a1 and a3 in their old order: " + g);
         ctl("{\"cmd\":\"undo-grouping\"}");
-        check(rows().equals(List.of(ownLabel, own, "[org1]", "a1", "a2", "a3", "[org2]", "b1")), "undo goes back one step, to the by-parent rows: " + rows());
-        closeLabels();
+        check(rows().equals(plain), "grouped twice, one undo goes back to before the first grouping (no labels): " + rows());
+        check(!ok("{\"cmd\":\"undo-grouping\"}"), "and nothing more is left to undo");
 
         // a hand-made label is replaced, and an undo brings it back with its fold
         sep("work");
@@ -122,6 +122,16 @@ public class WindowTest {
         check(back.equals(withWork), "undo brings 'work' back where it was: " + back);
         var work = Stream.of(tabs()).flatMap(n -> StreamSupport.stream(n.spliterator(), false)).filter(n -> n.path("title").asText().equals("work")).findFirst().orElseThrow();
         check(work.path("collapsed").asBoolean(), "'work' is folded again, as it was before: " + work);
+
+        // a hand-made label survives two groupings and one undo
+        sep("work");
+        ctl("{\"cmd\":\"collapse\",\"id\":\"" + id("work") + "\",\"on\":true}");
+        var twice = rows();
+        ctl("{\"cmd\":\"group-by-folder\",\"parent\":true}");
+        ctl("{\"cmd\":\"group-by-folder\",\"parent\":false}");
+        ctl("{\"cmd\":\"undo-grouping\"}");
+        check(rows().equals(twice), "'work' then two groupings then one undo: the rows are as before, 'work' included: " + rows());
+        closeLabels();
 
         // a label with the same name as a folder is reused (once); closed afterwards, undo does not bring it back
         closeLabels();

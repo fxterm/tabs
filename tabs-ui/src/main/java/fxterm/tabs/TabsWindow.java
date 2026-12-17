@@ -314,24 +314,11 @@ public final class TabsWindow {
     /** Groups every tab by its folder path: one separator per folder (named after the folder; when two folders share a
      *  name, with the folder above it), the tabs under it in their present order, groups in the order their first tab
      *  had. Separators already in the list are replaced, but one whose label is wanted again keeps its colour
-     *  (not its fold). Nothing is started, stopped or moved between windows; the shown tab stays shown. */
-    void groupByFolder(boolean parent) { groupByFolder(parent, true); }
-
-    /** `ask` false skips the confirmation dialog (ctl, tests: nobody is there to press OK). */
-    void groupByFolder(boolean parent, boolean ask) {
+     *  (not its fold). No question is asked: Undo grouping puts everything back. Nothing is started, stopped or moved between windows; the shown tab stays shown. */
+    void groupByFolder(boolean parent) {
         var real = realTabs();
         if (real.isEmpty()) return;
         var old = tabs.stream().filter(t -> t.separator).toList();
-        if (ask && !old.isEmpty()) {
-            var dlg = new Alert(Alert.AlertType.CONFIRMATION, "The " + old.size() + " group label" + (old.size() == 1 ? "" : "s")
-                    + " in this window (" + old.stream().map(TerminalTab::shown).collect(Collectors.joining(", "))
-                    + ") will be replaced by one label per folder. Their colours, folds and hidden-asleep settings are lost,"
-                    + " except that a label with the same name as a folder keeps its colour.", ButtonType.OK, ButtonType.CANCEL);
-            dlg.initOwner(stage);
-            dlg.setTitle("Group by folder");
-            dlg.setHeaderText("Group the tabs by their folder?");
-            if (dlg.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
-        }
         var groups = FolderGroups.plan(real.stream().map(t -> t.remote != null ? null : t.where()).toList(), parent);
         // a label already in the list is kept for its colour, each used once. Its fold and hidden-asleep setting belonged to
         // the tabs it held before, so they do not carry over: no tab, the shown one least, comes back out of sight.
@@ -357,13 +344,15 @@ public final class TabsWindow {
         var shown = selected();
         Events.log("group-by-folder", "parent", parent, "groups", groups.size(), "tabs", real.size());
         setRows(rebuilt, shown);
-        // what is left in `spare` was taken out of the list by this grouping
-        grouped = new FolderGroups.Undo<>(before, made, new HashSet<>(spare), flags);
+        // what is left in `spare` was taken out of the list by this grouping. Grouping again keeps the first snapshot, so one
+        // Undo always goes back to how the list was before any grouping.
+        var step = new FolderGroups.Undo<>(before, made, new HashSet<>(spare), flags);
+        grouped = grouped == null ? step : grouped.then(step);
     }
 
     /** Undo grouping: the rows as they were before the last grouping by folder, with the labels it replaced (and their
      *  fold and hidden-asleep settings). Tabs and labels closed or sent to another window since stay gone; tabs that came
-     *  since go at the end. One step: after it there is nothing more to undo. */
+     *  since go at the end. It goes back to before the first of any run of groupings; after it there is nothing more to undo. */
     void undoGrouping() {
         var u = grouped;
         if (u == null) return;

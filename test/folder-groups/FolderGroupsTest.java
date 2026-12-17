@@ -45,6 +45,15 @@ public class FolderGroupsTest {
         undo(List.of("S:cdpai", "t1", "t2"), List.of("t1", "t2"), Set.of(), Set.of(), "[t1, t2]", "a reused label closed or sent to another window since does not come back");
         undo(List.of("S:cdpai", "S:old", "t1"), List.of("S:x", "t1"), Set.of("S:x"), Set.of("S:old"), "[S:old, t1]", "only the dropped label returns, not the reused one that left");
 
+        // grouped twice: one undo goes back to before the first grouping
+        var first = new FolderGroups.Undo<>(List.of("S:old", "t1", "t2"), Set.of("S:x"), Set.of("S:old"), Map.of("S:old", new boolean[] {true, false}));
+        var second = new FolderGroups.Undo<>(List.of("S:x", "t1", "t2"), Set.of("S:y"), Set.of("S:x"), Map.of("S:x", new boolean[] {false, false}));
+        var both = first.then(second);
+        check(both.restore(List.of("S:y", "t1", "t2")).equals(List.of("S:old", "t1", "t2")), "grouped twice: one undo gives the rows from before the first grouping, the labels of both groupings gone");
+        check(both.flags().get("S:old")[0] && !both.flags().containsKey("S:x") && both.dropped().equals(Set.of("S:old")), "grouped twice: the first label's settings are kept, a label the first grouping made is not brought back");
+        var reuse = first.then(new FolderGroups.Undo<>(List.of("S:x", "t1", "t2"), Set.of(), Set.of(), Map.of()));
+        check(reuse.restore(List.of("S:x", "t1", "t2")).equals(List.of("S:old", "t1", "t2")), "grouped twice, the second reusing the first's label: it is still gone after undo");
+
         // forgetting a row that has gone
         var u = new FolderGroups.Undo<>(List.of("S:old", "t1", "t2"), Set.of("S:x"), Set.of("S:old"), Map.of("S:old", new boolean[] {true, false}));
         var v = u.without("t1");

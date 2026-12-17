@@ -71,6 +71,18 @@ final class FolderGroups {
             return List.copyOf(out);
         }
 
+        /** This snapshot followed by the one of a later grouping: it still goes back to `before`. A label the first grouping made
+         *  stays one of ours; a label the later one dropped comes back only if it was not made by the first. */
+        Undo<T> then(Undo<T> next) {
+            var m = new HashSet<>(made);
+            m.addAll(next.made);
+            var d = new HashSet<>(dropped);
+            next.dropped.stream().filter(x -> !made.contains(x)).forEach(d::add);
+            var settings = new HashMap<>(flags);
+            next.flags.forEach((k, v) -> { if (!made.contains(k)) settings.putIfAbsent(k, v); });
+            return new Undo<>(before, m, d, settings);
+        }
+
         /** The same without a row that has gone (closed, or sent to another window), so it is not held on to. */
         Undo<T> without(T gone) {
             var rows = new ArrayList<>(before);

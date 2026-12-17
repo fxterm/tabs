@@ -47,6 +47,7 @@ public final class Control {
               group-by-folder [window=0] [parent=true]  group the window's tabs by folder (parent=false: by the tab's own folder)
               group-by-folder levels=org|workspace   in two levels: org then repo, or workspace then org
               undo-grouping [window=0]               undo the last group-by-folder (ok false when there is nothing to undo)
+              filter [text=] [window=0]               list only the tabs matching every word (empty: all)
               hibernate id=   wake id=   close id=
               fold how=all|headings|none [window=0]  fold or unfold many groups; how=open|inside|focus id=<label> about one
               hibernate-many [id=<label>] [others=true]  the label's tabs (or every tab), or all others; busy and pinned ones stay
@@ -363,6 +364,7 @@ public final class Control {
                 w.undoGrouping();
             }
             case "hibernate" -> { var t = tab(app, r); t.owner.hibernate(t); }
+            case "filter" -> { var w = window(app, r); w.sidebar.filter.setText(r.path("text").asText("")); w.refresh(); }
             case "fold" -> {
                 var at = r.hasNonNull("id") ? tab(app, r) : null;
                 (at != null ? at.owner : window(app, r)).fold(need(r, "how"), at);

@@ -29,6 +29,8 @@ public final class Sidebar {
     final ListView<TerminalTab> list;
     final VBox node;
     final HBox addButtons;
+    /** Over the list: type to list only the tabs that match. */
+    final TextField filter = new TextField();
     final Toolbar toolbar;
     /** The window's title bar, above the toolbar; null when the system draws one. */
     final VertBar bar;
@@ -134,7 +136,22 @@ public final class Sidebar {
 
     /** The whole column: toolbar, list, buttons; with our own title bar above and a drag area below. */
     private VBox column() {
-        var box = new VBox(toolbar, list, addButtons);
+        filter.setPromptText(Os.keys("Filter tabs (Ctrl+Shift+F)"));
+        filter.setMinWidth(0);
+        filter.setFocusTraversable(false);
+        VBox.setMargin(filter, new javafx.geometry.Insets(4, 6, 2, 6));
+        filter.textProperty().addListener((ov, was, now) -> app.filter(now));
+        filter.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            switch (e.getCode()) {
+                case DOWN -> app.stepFiltered(1);
+                case UP -> app.stepFiltered(-1);
+                case ENTER -> app.leaveFilter(true);
+                case ESCAPE -> app.leaveFilter(false);
+                default -> { return; }
+            }
+            e.consume();
+        });
+        var box = new VBox(toolbar, filter, list, addButtons);
         box.setStyle(Ui.sidebar(theme));
         box.setMinWidth(160);
         if (bar != null) {

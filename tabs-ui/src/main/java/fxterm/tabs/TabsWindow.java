@@ -105,7 +105,7 @@ public final class TabsWindow {
         });
         // the keys always belong to the shown tab: a click in the tab list, or coming back to the window, must not
         // leave them with the list or with nothing
-        scene.focusOwnerProperty().addListener((ov, was, now) -> { if (now == null || inside(now, sidebar.node)) focusSoon(); });
+        scene.focusOwnerProperty().addListener((ov, was, now) -> { if (now == null || now != sidebar.filter && inside(now, sidebar.node)) focusSoon(); });
         stage.focusedProperty().addListener((ov, was, now) -> {
             if (!now) return;
             app.lastFocused = this;
@@ -235,6 +235,7 @@ public final class TabsWindow {
         else if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.N) app.newWindow(null, Double.NaN, Double.NaN, this);
         else if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.W) requestClose(selected());
         else if (ctrlShift && code == KeyCode.E) toggleCompose();
+        else if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.F) { sidebar.filter.requestFocus(); sidebar.filter.selectAll(); }
         else if (ctrlShift && code == KeyCode.Z) toggleAsleepOfShown();
         else if (ctrlShift && code == KeyCode.H) { if (historyShown()) hideHistory(); else showHistory(); }
         else if (ctrlShift && (code == KeyCode.PAGE_UP || code == KeyCode.PAGE_DOWN) && selected() != null)
@@ -456,7 +457,8 @@ public final class TabsWindow {
         if (app.reader.tab != null && app.reader.tab != t) app.reader.stop();
         // a tab chosen in a folded group (by its number, from another tool) opens its group
         for (var head : heads(t)) {
-            if (!head.collapsed) continue;
+            // browsing the filter's matches opens nothing; Enter does
+            if (!head.collapsed || !query.isEmpty()) continue;
             head.collapsed = false;
             Events.log("expand", "head", Events.tab(head), "because", Events.tab(t));
         }
@@ -464,7 +466,7 @@ public final class TabsWindow {
         content.getChildren().setAll(t.host);
         paint();
         refresh();
-        Platform.runLater(t::focus);
+        if (!filtering()) Platform.runLater(t::focus);
     }
 
     /** Puts a tab at another place in the list (drag and drop, Ctrl+Shift+PgUp/PgDn); the shown tab stays shown. */
@@ -485,7 +487,7 @@ public final class TabsWindow {
 
     void focusSoon() {
         Platform.runLater(() -> {
-            if (historyShown()) return;
+            if (historyShown() || filtering()) return;
             var t = selected();
             if (t != null) t.focus();
         });
@@ -760,7 +762,7 @@ public final class TabsWindow {
 
     /** What the tab list shows, as one string: when it is the same as last time the list need not be redrawn. */
     String rowsShown() {
-        var s = new StringBuilder().append(firstNumber()).append('\n');
+        var s = new StringBuilder().append(firstNumber()).append(query).append('\n');
         // while a group hides its hibernated tabs, which tab is shown decides what that group shows
         var hideAny = tabs.stream().anyMatch(x -> x.separator && x.hideAsleep);
         var shownTab = hideAny ? selected() : null;
@@ -817,6 +819,8 @@ public final class TabsWindow {
     /** True for a row that is folded away: a tab of a folded group or sub-group, or a sub-group's label in a folded
      *  group (or one with nothing left to show because its group hides the hibernated tabs). */
     boolean folded(TerminalTab t) {
+        // while the list is filtered, what matches is in sight and nothing else, whatever is folded
+        if (!query.isEmpty()) return t.separator ? group(t).stream().noneMatch(x -> !x.separator && matches(x)) : !matches(t);
         if (t.separator) {
             var up = headOf(t);
             if (up == null) return false;
@@ -826,6 +830,53 @@ public final class TabsWindow {
             return block.size() > 1 && block.stream().skip(1).allMatch(x -> hiddenAsleep(x, up));
         }
         return heads(t).stream().anyMatch(h -> h.collapsed || hiddenAsleep(t, h));
+    }
+
+    /** What is typed in the filter box over the list (lower case; empty: everything is listed). */
+    String query = "";
+
+    /** Every typed word is in the tab's name, folder or group names, or starts its number. */
+    boolean matches(TerminalTab t) {
+        var hay = new StringBuilder(TabCell.plain(t.shown())).append(' ').append(t.where());
+        heads(t).forEach(h -> hay.append(' ').append(h.shown()));
+        var text = hay.toString().toLowerCase(Locale.ROOT);
+        var number = String.valueOf(firstNumber() + realTabs().indexOf(t));
+        return Arrays.stream(query.split("\\s+")).allMatch(w -> text.contains(w) || SwitcherRows.isNumber(w) && number.startsWith(w));
+    }
+
+    void filter(String typed) {
+        var q = typed == null ? "" : typed.strip().toLowerCase(Locale.ROOT);
+        if (q.equals(query)) return;
+        query = q;
+        refresh();
+    }
+
+    /** Up and Down in the filter box: the next or previous tab that matches. */
+    void stepFiltered(int by) {
+        var hits = realTabs().stream().filter(t -> !folded(t)).toList();
+        if (hits.isEmpty()) return;
+        var at = hits.indexOf(selected());
+        var next = hits.get(at < 0 ? 0 : Math.floorMod(at + by, hits.size()));
+        list.getSelectionModel().select(next);
+        list.scrollTo(Math.max(0, tabs.indexOf(next) - 2));
+    }
+
+    /** Enter goes to the shown match (the first one, when the shown tab is not one), Esc only leaves; both clear the box
+     *  and give the keys back to the terminal. */
+    void leaveFilter(boolean choose) {
+        if (choose && !query.isEmpty() && selected() != null && folded(selected())) stepFiltered(1);
+        sidebar.filter.clear();
+        var t = selected();
+        if (t == null) return;
+        // the chosen tab's groups open, so that it stays in sight with the whole list back
+        show(t);
+        list.scrollTo(Math.max(0, tabs.indexOf(t) - 2));
+        content.requestFocus();
+        t.focus();
+    }
+
+    boolean filtering() {
+        return sidebar != null && sidebar.filter.isFocused();
     }
 
     /** True for a hibernated tab that its group hides; the shown tab always stays in sight, so the list never loses
@@ -1094,6 +1145,7 @@ public final class TabsWindow {
 
     /** A new tab right after the shown one, so it lands in the same group (under the same separator). */
     void add() {
+        sidebar.filter.clear();
         var t = app.wire(TerminalTab.fresh(options, theme));
         var at = selected() == null ? tabs.size() : tabs.indexOf(selected()) + 1;
         tabs.add(at, t);

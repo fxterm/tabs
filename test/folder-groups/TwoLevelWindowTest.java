@@ -170,6 +170,14 @@ public class TwoLevelWindowTest {
         check(rows().contains("[first] o1 <beta> a2- <alpha> a1 a3 [org2] b1-"), "focus on a sub-group: " + rows());
         ctl("{\"cmd\":\"fold\",\"how\":\"none\"}");
 
+        // the filter lists what matches, folded or not
+        ctl("{\"cmd\":\"fold\",\"how\":\"all\"}");
+        ctl("{\"cmd\":\"filter\",\"text\":\"alpha\"}");
+        check(rows().contains("[first] o1- <beta>- a2- <alpha> a1 a3 [org2]- b1-"), "filter: matches in sight, the rest away: " + rows());
+        ctl("{\"cmd\":\"filter\",\"text\":\"\"}");
+        check(rows().contains("[first] o1- <beta>- a2- <alpha>- a1- a3-"), "filter cleared: the folds are as they were: " + rows());
+        ctl("{\"cmd\":\"fold\",\"how\":\"none\"}");
+
         // hibernate many: a label's tabs, then everything outside a label
         var n = on("hibernate-many", "alpha", "").path("tabs").asInt();
         check(n == 2, "a sub-group's two live tabs are put to sleep: " + n);

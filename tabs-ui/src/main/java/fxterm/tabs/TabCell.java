@@ -47,7 +47,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         var rows = getListView() == null ? null : getListView().getItems();
         var path = "";
         if (t != null && !isEmpty() && rows != null && getIndex() < rows.size()) {
-            var label = t.separator && !t.collapsed;
+            var label = t.separator && (!t.collapsed || !side.app.query.isEmpty());
             path = TreeLines.path(i -> side.app.folded(rows.get(i)) ? -1 : depth(rows.get(i)), getIndex(), rows.size(), TREE_X, LEVEL,
                     getHeight(), t.separator ? Math.floor(getHeight() / 2) + 0.5 : 16.5, label ? getHeight() / 2 + 7 : 0);
         }
@@ -121,9 +121,10 @@ public final class TabCell extends ListCell<TerminalTab> {
         iconBox.setMinHeight(26);
         HBox.setHgrow(iconBox, Priority.ALWAYS);
         // the number sits right-aligned in room for two digits, so 1..9 line up with 10 and up
-        number.setMinWidth(18);
-        number.setPrefWidth(18);
-        number.setAlignment(Pos.CENTER_RIGHT);
+        number.setMinSize(22, 22);
+        number.setPrefSize(22, 22);
+        number.setMaxSize(22, 22);
+        number.setAlignment(Pos.CENTER);
         var top = new HBox(0, number, iconBox);
         topBox = top;
         // the number on the icon's middle line, not hanging at its top
@@ -289,8 +290,9 @@ public final class TabCell extends ListCell<TerminalTab> {
             sepLine.setVisible(!sub);
             sepLine.setStyle("-fx-background-color: " + (own != null ? group : "rgba(128,128,128,0.35)")
                     + "; -fx-min-height: 1; -fx-max-height: 1; -fx-pref-height: 1;");
-            arrow.setText(t.collapsed ? "▸" : "▾");
-            sepLabel.setText((sub ? t.shown() : t.shown().toUpperCase(Locale.ROOT)) + (t.collapsed ? "  (" + inside + ")" : ""));
+            var closed = t.collapsed && side.app.query.isEmpty();
+            arrow.setText(closed ? "▸" : "▾");
+            sepLabel.setText((sub ? t.shown() : t.shown().toUpperCase(Locale.ROOT)) + (closed ? "  (" + inside + ")" : ""));
             // Zz: this group's hibernated tabs. Hidden ones are counted on the header, so they are never silently gone;
             // a click shows or hides them. Nothing shows for a group with none that is not hiding any.
             var asleep = side.app.asleepIn(t);
@@ -324,6 +326,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         var n = side.app.firstNumber();
         for (var i = 0; i < getIndex() && i < getListView().getItems().size(); i++) if (!getListView().getItems().get(i).separator) n++;
         number.setText(String.valueOf(n));
+        number.setStyle(badge(number.getText()));
         var icon = ProjectIcon.of(t.where());
         project.setImage(icon);
         project.setVisible(icon != null);
@@ -383,7 +386,8 @@ public final class TabCell extends ListCell<TerminalTab> {
         var asleep = getItem() != null && !getItem().separator && !getItem().live();
         var dull = asleep ? (selected ? 0.75 : 0.45) : 1.0;
         if (textBox != null) textBox.setOpacity(dull);
-        if (topBox != null) topBox.setOpacity(dull);
+        // the number stays bright on a sleeping tab: it is what gets read and typed
+        project.setOpacity(dull);
     }
 
     /** On the active tab the text is white or black, whichever stands out more from its fill, and the folder and
@@ -391,11 +395,17 @@ public final class TabCell extends ListCell<TerminalTab> {
     void textOn(boolean selected, String colour) {
         var t = side.theme;
         var fg = selected ? Ui.textOn(Ui.frame(t, colour)) : colour != null && Ui.fullColour ? Ui.shade(t.foreground, 20) : t.foreground;
-        number.setStyle("-fx-text-fill: " + (selected ? fg : "#ffffff") + "; -fx-font-size: 13; -fx-font-weight: bold;");
+        number.setStyle(badge(number.getText()));
         name.setStyle("-fx-text-fill: " + fg + "; -fx-font-size: 15; -fx-font-weight: bold;");
         activity.show(getItem(), Color.web(fg), Color.web(side.theme.colors.get(4)));
         sub.setStyle("-fx-text-fill: " + fg + "; -fx-opacity: " + (selected ? 0.9 : 0.75) + "; -fx-font-size: 12;");
         path.setStyle("-fx-text-fill: " + fg + "; -fx-opacity: " + (selected ? 0.75 : 0.55) + "; -fx-font-size: 10.5;");
+    }
+
+    /** The tab's number in a round badge, as a notification count is shown; room for two digits, smaller type for three. */
+    static String badge(String number) {
+        return "-fx-background-color: #e41e3f; -fx-background-radius: 11; -fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-font-size: "
+                + (number != null && number.length() > 2 ? 10 : 12.5) + ";";
     }
 
     final String ramStyle;

@@ -99,9 +99,10 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
 
     private HBox tab(SwitcherRow r) {
         var t = r.tab;
-        var number = label(String.valueOf(r.number), "-fx-text-fill: " + dim() + "; -fx-font-size: 13; -fx-font-weight: bold;");
-        number.setMinWidth(30);
-        number.setAlignment(Pos.CENTER_RIGHT);
+        var number = label(String.valueOf(r.number), TabCell.badge(String.valueOf(r.number)));
+        number.setMinSize(22, 22);
+        number.setMaxSize(22, 22);
+        number.setAlignment(Pos.CENTER);
         var asks = t.attention();
         var name = label((asks && !TabCell.attention(t.shown()) ? "D83DDD14 " : "") + r.text, "-fx-text-fill: " + (asks ? Ui.ASKING : theme.foreground) + "; -fx-font-size: 14;" + (asks ? " -fx-font-weight: bold;" : ""));
         name.setMinWidth(0);

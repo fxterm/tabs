@@ -312,6 +312,12 @@ public final class TabsWindow {
      *  name, with the folder above it), the tabs under it in their present order, groups in the order their first tab
      *  had. Separators already in the list are replaced, but one whose label is wanted again keeps its colour
      *  (not its fold). Nothing is started, stopped or moved between windows; the shown tab stays shown. */
+    /** What a grouping changed, kept for undoing it: the rows as they were, the labels it made, and the fold and
+     *  hidden-asleep settings of the old labels it reused. */
+    record Grouped(List<TerminalTab> before, Set<TerminalTab> made, Map<TerminalTab, boolean[]> flags) { }
+
+    Grouped grouped;
+
     void groupByFolder(boolean parent) {
         var real = realTabs();
         if (real.isEmpty()) return;
@@ -331,10 +337,14 @@ public final class TabsWindow {
         // the tabs it held before, so they do not carry over: no tab, the shown one least, comes back out of sight.
         var spare = new ArrayList<>(old);
         var rebuilt = new ArrayList<TerminalTab>();
+        var undo = new Grouped(List.copyOf(tabs), new HashSet<>(), new HashMap<>());
+        old.forEach(x -> undo.flags().put(x, new boolean[] {x.collapsed, x.hideAsleep}));
         for (var g : groups) {
             var head = spare.stream().filter(x -> x.shown().equalsIgnoreCase(g.label())).findFirst().orElse(null);
-            if (head == null) head = TerminalTab.separator(options, theme, g.label());
-            else spare.remove(head);
+            if (head == null) {
+                head = TerminalTab.separator(options, theme, g.label());
+                undo.made().add(head);
+            } else spare.remove(head);
             head.collapsed = false;
             head.hideAsleep = false;
             head.owner = this;
@@ -343,9 +353,28 @@ public final class TabsWindow {
         }
         var shown = selected();
         Events.log("group-by-folder", "parent", parent, "groups", groups.size(), "tabs", real.size());
+        setRows(rebuilt, shown);
+        grouped = undo;
+    }
+
+    /** Undo grouping: the rows as they were before the last grouping by folder, with the labels it replaced (and their
+     *  fold and hidden-asleep settings). Tabs closed or sent to another window since stay gone; tabs that came since go at
+     *  the end. One step: after it there is nothing more to undo. */
+    void undoGrouping() {
+        var u = grouped;
+        if (u == null) return;
+        grouped = null;
+        var rows = FolderGroups.restoreOrder(u.before(), List.copyOf(tabs), u.made(), x -> x.separator);
+        u.flags().forEach((head, f) -> { head.collapsed = f[0]; head.hideAsleep = f[1]; head.owner = this; });
+        Events.log("undo-grouping", "rows", rows.size());
+        setRows(rows, selected());
+    }
+
+    /** Replaces the whole list in one step; the shown tab stays shown. */
+    private void setRows(List<TerminalTab> rows, TerminalTab shown) {
         moving = true;
         try {
-            tabs.setAll(rebuilt);
+            tabs.setAll(rows);
             list.getSelectionModel().select(shown);
         } finally {
             moving = false;

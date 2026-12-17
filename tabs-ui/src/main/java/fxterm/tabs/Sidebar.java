@@ -66,7 +66,10 @@ public final class Sidebar {
             parent.setOnAction(x -> app.groupByFolder(true));
             var own = new MenuItem("By the tab's own folder  (C:\\code\\org\\repo → repo)");
             own.setOnAction(x -> app.groupByFolder(false));
-            new ContextMenu(parent, own).show(byFolder, javafx.geometry.Side.TOP, 0, 0);
+            var undo = new MenuItem("Undo grouping  (the tabs' order and labels from before)");
+            undo.setOnAction(x -> app.undoGrouping());
+            undo.setDisable(app.grouped == null);
+            new ContextMenu(parent, own, new SeparatorMenuItem(), undo).show(byFolder, javafx.geometry.Side.TOP, 0, 0);
         });
         addButtons = new HBox(0, plus, separatorButton, byFolder);
         addButtons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);

@@ -25,6 +25,11 @@ public class FolderGroupsTest {
         check(got.equals(expected), what + (got.equals(expected) ? "" : "   expected [" + expected + "] got [" + got + "]"));
     }
 
+    static void undo(List<String> before, List<String> now, Set<String> made, String expected, Predicate<String> label, String what) {
+        var got = FolderGroups.restoreOrder(before, now, made, label).toString();
+        check(got.equals(expected), what + (got.equals(expected) ? "" : "   expected " + expected + " got " + got));
+    }
+
     public static void main(String[] a) {
         if (!System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win")) { System.out.println("SKIP Windows paths"); return; }
 
@@ -70,6 +75,18 @@ public class FolderGroupsTest {
             var labels = groups.stream().map(g -> g.label().toLowerCase(Locale.ROOT)).toList();
             check(labels.size() == new HashSet<>(labels).size(), (parent ? "parent" : "own") + " mode: no two groups have the same label: " + labels);
         }
+
+        // undoing a grouping: the order from before, the labels it replaced, and what happened since
+        Predicate<String> label = x -> x.startsWith("S:");
+        undo(List.of("t1", "t2", "t3"), List.of("S:x", "t1", "t3", "S:y", "t2"), Set.of("S:x", "S:y"), "[t1, t2, t3]", label, "the tabs go back to their old order and the labels the grouping made go");
+        undo(List.of("S:old", "t1", "t2"), List.of("S:x", "t1", "t2"), Set.of("S:x"), "[S:old, t1, t2]", label, "a label the grouping replaced comes back");
+        undo(List.of("S:a", "t1", "S:b", "t2"), List.of("S:x", "t1", "S:y", "t2"), Set.of("S:x", "S:y"), "[S:a, t1, S:b, t2]", label, "the old labels come back each in its place");
+        undo(List.of("S:cdpai", "t1", "t2", "t3"), List.of("S:cdpai", "t2", "t1", "S:x", "t3"), Set.of("S:x"), "[S:cdpai, t1, t2, t3]", label, "a label the grouping reused stays once, where it was");
+        undo(List.of("t1", "t2", "t3"), List.of("S:x", "t1", "t3"), Set.of("S:x"), "[t1, t3]", label, "a tab closed (or sent to another window) since stays gone");
+        undo(List.of("t1", "t2"), List.of("S:x", "t1", "t2", "t9", "S:mine"), Set.of("S:x"), "[t1, t2, t9, S:mine]", label, "a tab or label that came since goes at the end, in its order");
+        undo(List.of(), List.of("S:x", "t1"), Set.of("S:x"), "[t1]", label, "nothing from before: only what came since");
+        undo(List.of("t1"), List.of(), Set.of(), "[]", label, "an empty window stays empty");
+        undo(List.of("S:old", "t1"), List.of("S:x"), Set.of("S:x"), "[S:old]", label, "the old labels come back even when every tab has gone");
 
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

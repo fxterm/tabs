@@ -54,6 +54,18 @@ final class FolderGroups {
         return out;
     }
 
+    /** The list as it was before a grouping, after the grouping and what happened since: every row of `before` that is
+     *  still here (a label, which grouping took out, always), in its old place; then the rows that are new since (not in
+     *  `before`, and not a label the grouping made), in the order they have now. A tab closed or sent to another window
+     *  since is not brought back. */
+    static <T> List<T> restoreOrder(List<T> before, List<T> now, Collection<T> made, Predicate<T> isLabel) {
+        var here = new HashSet<>(now);
+        var out = new LinkedHashSet<T>();
+        for (var x : before) if (isLabel.test(x) || here.contains(x)) out.add(x);
+        for (var x : now) if (!made.contains(x)) out.add(x);
+        return List.copyOf(out);
+    }
+
     /** Gives every label that another one also has a longer text: its name under its parent, or its whole path. */
     private static void widen(List<String> labels, List<String> keys, Map<String, Path> folders, boolean withParent) {
         var count = new HashMap<String, Integer>();

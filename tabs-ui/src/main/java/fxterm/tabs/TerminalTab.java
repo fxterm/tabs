@@ -353,6 +353,7 @@ public final class TerminalTab {
         wakeButton = restore;
         StackPane.setAlignment(box, Pos.TOP_LEFT);
         if (toc != null) { toc.stop(); toc = null; }
+        if (files != null) { files.stop(); files = null; }
         host.getChildren().setAll(box);
     }
 
@@ -374,6 +375,27 @@ public final class TerminalTab {
         toc = new TocPane(this, theme);
         row.getChildren().add(toc);
         toc.start();
+    }
+
+    FilesPane files;
+
+    /** The Files panel (the folder tree of where the tab is working) beside the terminal, or closed again. */
+    void toggleFiles() {
+        if (widget == null) return;
+        if (files != null) {
+            files.stop();
+            row.getChildren().remove(files);
+            files = null;
+            widget.getTerminalPanel().getCanvas().requestFocus();
+            return;
+        }
+        files = new FilesPane(this, theme);
+        row.getChildren().add(files);
+    }
+
+    /** Whether a full-screen program (vim, mc, htop) is showing, which wants the function keys for itself. */
+    boolean altScreen() {
+        return widget != null && widget.getTerminalTextBuffer().isUsingAlternateBuffer();
     }
 
     /** A shell of its own (a ConPTY process), as opposed to a terminal fed by an embedding app's connector. */
@@ -410,6 +432,7 @@ public final class TerminalTab {
     }
 
     void close() {
+        if (files != null) { files.stop(); files = null; }
         if (toc != null) { toc.stop(); toc = null; }
         dropPanes();
         if (widget != null) {

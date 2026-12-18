@@ -20,7 +20,7 @@ public final class Footer extends HBox {
     final TabsWindow win;
     final Label all = new Label(), self = new Label(), gpu = new Label(), where = new Label(), update = new Label(), zoom = new Label();
     final Circle gpuDot = new Circle(4);
-    final Button copyText, paste, find, contents, compose, recheck, zoomOut, zoomIn;
+    final Button copyText, paste, find, contents, files, compose, recheck, zoomOut, zoomIn;
     final Circle allDot = new Circle(4), selfDot = new Circle(4);
     final HBox readBar = new HBox(4);
     final Label speed = new Label();
@@ -88,10 +88,11 @@ public final class Footer extends HBox {
         paste = flat(Icons.PASTE, "Paste", null, "Paste into this tab (also: right-click)", app::paste);
         find = flat(Icons.SEARCH, "Find", Os.keys("Ctrl+F"), "Search this tab's text", app::find);
         contents = flat(Icons.TOC, "Contents", "F4", "List this tab's messages and replies; click one to go there and keep the view there", () -> { var t = app.selected(); if (t != null) t.toggleToc(); });
+        files = flat(Icons.FOLDER, "Files", "F5", "Show the folder tree of where this tab is working", () -> { var t = app.selected(); if (t != null) t.toggleFiles(); });
         compose = flat(Icons.COMPOSE, "Compose", Os.keys("Ctrl+Shift+E"), "Write in an editor, then send it to this tab", app::toggleCompose);
         var updateBox = new HBox(2, update, recheck);
         updateBox.setAlignment(Pos.CENTER_LEFT);
-        getChildren().addAll(all, self, gpu, updateBox, where, readBar, magnify, copyText, paste, find, contents, compose);
+        getChildren().addAll(all, self, gpu, updateBox, where, readBar, magnify, copyText, paste, find, contents, files, compose);
         magnified();
     }
 
@@ -176,6 +177,7 @@ public final class Footer extends HBox {
         paste.setDisable(!on);
         find.setDisable(!on);
         contents.setDisable(!on);
+        files.setDisable(!on);
         compose.setDisable(!on);
     }
 

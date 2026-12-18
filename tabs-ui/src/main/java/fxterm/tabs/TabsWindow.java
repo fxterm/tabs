@@ -832,22 +832,33 @@ public final class TabsWindow {
         return heads(t).stream().anyMatch(h -> h.collapsed || hiddenAsleep(t, h));
     }
 
-    /** What is typed in the filter box over the list (lower case; empty: everything is listed). */
+    /** What is typed in the filter box over the list (empty: everything is listed), and its regular expression when it is one. */
     String query = "";
+    private java.util.regex.Pattern pattern;
 
-    /** Every typed word is in the tab's name, folder or group names, or starts its number. */
+    /** A regular expression found in the tab's name, folder and group names; else every typed word is in them, or the
+     *  number starts with it. What is typed counts as a regular expression when it has a regex character and compiles. */
     boolean matches(TerminalTab t) {
         var hay = new StringBuilder(TabCell.plain(t.shown())).append(' ').append(t.where());
         heads(t).forEach(h -> hay.append(' ').append(h.shown()));
+        if (pattern != null) return pattern.matcher(hay).find();
         var text = hay.toString().toLowerCase(Locale.ROOT);
         var number = String.valueOf(firstNumber() + realTabs().indexOf(t));
-        return Arrays.stream(query.split("\\s+")).allMatch(w -> text.contains(w) || SwitcherRows.isNumber(w) && number.startsWith(w));
+        return Arrays.stream(query.toLowerCase(Locale.ROOT).split("\\s+")).allMatch(w -> text.contains(w) || SwitcherRows.isNumber(w) && number.startsWith(w));
     }
 
     void filter(String typed) {
-        var q = typed == null ? "" : typed.strip().toLowerCase(Locale.ROOT);
+        var q = typed == null ? "" : typed.strip();
         if (q.equals(query)) return;
         query = q;
+        pattern = null;
+        if (q.matches("(?s).*[\\\\^$.*+?()\\[\\]{}|].*")) {
+            try {
+                pattern = java.util.regex.Pattern.compile(q, java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
+            } catch (java.util.regex.PatternSyntaxException e) {
+                // half typed: the words count until it compiles
+            }
+        }
         refresh();
     }
 

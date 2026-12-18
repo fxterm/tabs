@@ -36,8 +36,8 @@ final class WsInfo implements TwoLevels.Reader {
     private static Found load(Path folder) {
         var ws = json(folder.resolve("wsinfo.json"));
         var proj = json(folder.resolve("prp").resolve("proj.json"));
-        return new Found(ws == null ? null : text(ws, "shortName", text(ws, "name", "")),
-                proj == null ? null : text(proj, "name", null), System.currentTimeMillis());
+        return new Found(ws == null ? null : text(ws, "name", text(ws, "shortName", "")),
+                proj == null ? null : text(proj, "longName", null), System.currentTimeMillis());
     }
 
     /** The file's content; an empty object when it is there but unreadable; null when it is not there. */

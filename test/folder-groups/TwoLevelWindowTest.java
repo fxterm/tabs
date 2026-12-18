@@ -75,7 +75,7 @@ public class TwoLevelWindowTest {
         home = Files.createTempDirectory("fx2").toRealPath();
         state = home.resolve("state.json");
         file("code/wsinfo.json", "{\"name\":\"code\",\"shortName\":\"code\",\"kind\":\"coding\"}");
-        file("code/org1/prp/proj.json", "{\"name\":\"first\"}");
+        file("code/org1/prp/proj.json", "{\"name\":\"x\",\"longName\":\"first\"}");
         var app = start(false, "--quit-after", "100000");
         try {
             scenario();
@@ -174,6 +174,10 @@ public class TwoLevelWindowTest {
         ctl("{\"cmd\":\"fold\",\"how\":\"all\"}");
         ctl("{\"cmd\":\"filter\",\"text\":\"alpha\"}");
         check(rows().contains("[first] o1- <beta>- a2- <alpha> a1 a3 [org2]- b1-"), "filter: matches in sight, the rest away: " + rows());
+        ctl("{\"cmd\":\"filter\",\"text\":\"^a[13] \"}");
+        check(rows().contains("o1- <beta>- a2- <alpha> a1 a3 [org2]- b1-"), "filter as a regex: " + rows());
+        ctl("{\"cmd\":\"filter\",\"text\":\"(\"}");
+        check(rows().contains("<alpha>- a1- a3-"), "half-typed regex lists nothing, no error: " + rows());
         ctl("{\"cmd\":\"filter\",\"text\":\"\"}");
         check(rows().contains("[first] o1- <beta>- a2- <alpha>- a1- a3-"), "filter cleared: the folds are as they were: " + rows());
         ctl("{\"cmd\":\"fold\",\"how\":\"none\"}");

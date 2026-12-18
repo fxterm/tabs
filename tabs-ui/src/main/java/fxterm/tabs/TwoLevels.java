@@ -68,8 +68,9 @@ final class TwoLevels {
         while (ws != null && reader.workspace(ws) == null) ws = ws.getParent();
         if (ws == null) {
             var up = f.getParent();
-            // a drive root has no parent: it is its own group, with nothing below
-            return up == null || up.getParent() == null ? new Place(null, f, null) : new Place(null, up, f);
+            // a folder directly under a drive root (a container such as a drive's top folder) is never a group of its own
+            // for what is in it: the tab's own folder is the group, with nothing below
+            return up == null || up.getNameCount() < 2 ? new Place(null, f, null) : new Place(null, up, f);
         }
         var depth = f.getNameCount() - ws.getNameCount();
         var org = depth < 1 ? null : ws.resolve(f.getName(ws.getNameCount()));

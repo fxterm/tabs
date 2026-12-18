@@ -285,7 +285,10 @@ public final class TabCell extends ListCell<TerminalTab> {
             var group = own != null ? own : side.theme.colors.get(4);
             var sub = t.sub;
             // a sub-group's heading is light: indented, smaller, as written, without the line
-            sepLabel.setStyle("-fx-text-fill: " + group + (sub ? "; -fx-font-size: 11; -fx-opacity: 0.85;" : "; -fx-font-size: 11.5; -fx-font-weight: bold;"));
+            // the title is a soft pill in the group's own colour, a shade off the list's dark
+            var pill = Ui.mix(side.theme.background, group, sub ? 0.14 : 0.22);
+            sepLabel.setStyle("-fx-text-fill: " + group + "; -fx-background-color: " + pill + "; -fx-background-radius: 9; -fx-padding: 1 8 1 8;"
+                    + (sub ? " -fx-font-size: 11;" : " -fx-font-size: 11.5; -fx-font-weight: bold;"));
             arrow.setStyle("-fx-text-fill: " + group + (sub ? "; -fx-font-size: 10; -fx-min-width: 10;" : "; -fx-font-size: 12; -fx-min-width: 12;"));
             sepLine.setVisible(!sub);
             sepLine.setStyle("-fx-background-color: " + (own != null ? group : "rgba(128,128,128,0.35)")
@@ -404,8 +407,9 @@ public final class TabCell extends ListCell<TerminalTab> {
 
     /** The tab's number in a round badge, as a notification count is shown; room for two digits, smaller type for three. */
     static String badge(String number) {
-        return "-fx-background-color: #e41e3f; -fx-background-radius: 11; -fx-text-fill: #ffffff; -fx-font-weight: bold; -fx-font-size: "
-                + (number != null && number.length() > 2 ? 10 : 12.5) + ";";
+        // quiet: a number is for reading and typing, not a call for attention
+        return "-fx-background-color: rgba(150,150,150,0.22); -fx-background-radius: 11; -fx-text-fill: #cfcfcf; -fx-font-weight: bold; -fx-font-size: "
+                + (number != null && number.length() > 2 ? 10 : 12) + ";";
     }
 
     final String ramStyle;

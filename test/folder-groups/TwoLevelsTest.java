@@ -47,6 +47,7 @@ public class TwoLevelsTest {
         is("org={a=0 b=1}", false, List.of("D:\\x\\org\\a", "D:\\x\\org\\b"), "outside every workspace: parent folder, then own folder");
         is("x\\org=0 other\\org=1", false, List.of("D:\\x\\org\\a", "D:\\other\\org\\b"), "labels that are the same are widened");
         is("D:\\=0", false, List.of("D:\\"), "a drive root stands for itself");
+        is("top=0 x=1", false, List.of("D:\\top", "D:\\top\\x\\sub"), "a folder directly under a drive root is a group only for what is in it");
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

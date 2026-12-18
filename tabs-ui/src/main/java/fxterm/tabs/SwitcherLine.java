@@ -54,10 +54,8 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
         setGraphic(switch (r.kind) {
             case SECTION -> label(r.text, "-fx-text-fill: " + dim() + "; -fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 12 0 2 6;");
             case WINDOW -> window(r);
-            case GROUP -> label(r.text.toUpperCase(Locale.ROOT), "-fx-text-fill: " + (r.colour != null ? r.colour : theme.colors.get(4))
-                    + "; -fx-font-size: 11; -fx-font-weight: bold; -fx-padding: 2 0 0 6;");
-            case SUBGROUP -> label(r.text, "-fx-text-fill: " + (r.colour != null ? r.colour : theme.colors.get(4))
-                    + "; -fx-font-size: 11; -fx-opacity: 0.85; -fx-padding: 0 0 0 " + (6 + LEVEL * r.depth) + ";");
+            case GROUP -> pill(r.text.toUpperCase(Locale.ROOT), r, 0.22, "-fx-font-weight: bold;", 6);
+            case SUBGROUP -> pill(r.text, r, 0.14, "", 6 + LEVEL * r.depth);
             case TAB -> tab(r);
         });
         restyle();
@@ -81,6 +79,16 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
 
     private String dim() {
         return Ui.mix(theme.foreground, theme.background, 0.45);
+    }
+
+    /** A heading as a soft pill in its group's colour; `left` is the indent of the line it sits in. */
+    private javafx.scene.Node pill(String text, SwitcherRow r, double strength, String more, double left) {
+        var colour = r.colour != null ? r.colour : theme.colors.get(4);
+        var l = label(text, "-fx-text-fill: " + colour + "; -fx-font-size: 11; " + more + " -fx-background-color: "
+                + Ui.mix(theme.background, colour, strength) + "; -fx-background-radius: 9; -fx-padding: 1 8 1 8;");
+        var box = new HBox(l);
+        box.setPadding(new Insets(2, 0, 0, left));
+        return box;
     }
 
     private static Label label(String text, String style) {

@@ -136,7 +136,7 @@ public final class Sidebar {
 
     /** The whole column: toolbar, list, buttons; with our own title bar above and a drag area below. */
     private VBox column() {
-        filter.setPromptText(Os.keys("Filter tabs (Ctrl+Shift+F)"));
+        filter.setPromptText(Os.keys("Filter: words or a regex (Ctrl+Shift+F)"));
         filter.setMinWidth(0);
         filter.setFocusTraversable(false);
         VBox.setMargin(filter, new javafx.geometry.Insets(4, 6, 2, 6));

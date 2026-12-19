@@ -1,7 +1,7 @@
 # Publish a Tabs release. Run from this folder:
 #
 #     .\release.ps1 -Changes changes.md            build in a clean clone, publish the version in pom.xml
-#     .\release.ps1 -Assets <dir>                 publish what the release-build workflow built (gh run download ... -n release-assets -D <dir>)
+#     .\release.ps1 -Built <dir>                 publish what the release-build workflow built (gh run download ... -n release-assets -D <dir>)
 #     .\release.ps1 -DryRun                        build and checksum only; show what would be published
 #
 # What it does and why:
@@ -20,7 +20,7 @@
 #
 # $env:GH names the GitHub CLI (default gh); $env:MVN the Maven 3 to use.
 
-param([switch]$DryRun, [string]$Changes, [string]$Assets)
+param([switch]$DryRun, [string]$Changes, [string]$Built)
 # Not 'Stop': in Windows PowerShell 5.1 a native program's stderr (gitgate's account banner on gh and git, git's CRLF
 # warnings, maven's warnings) becomes a terminating error under Stop. Every native call below checks $LASTEXITCODE.
 $ErrorActionPreference = 'Continue'
@@ -44,9 +44,9 @@ if (-not $DryRun) {
 }
 
 $work = Join-Path $env:TEMP "fxterm-tabs-release-$version"
-if ($Assets) {
+if ($Built) {
     # built on a runner: only trusted when it was built from this very commit
-    $from = (Get-Content (Join-Path $Assets 'built-from.txt') -Raw).Trim()
+    $from = (Get-Content (Join-Path $Built 'built-from.txt') -Raw).Trim()
     if ($from -ne (Sha HEAD)) {
         # a later commit is fine when it changed nothing that goes into the assets (the release script, workflows, notes)
         $changed = @(git diff --name-only $from HEAD)
@@ -57,7 +57,7 @@ if ($Assets) {
     }
     if (Test-Path $work) { Remove-Item -Recurse -Force $work }
     New-Item -ItemType Directory -Path $work | Out-Null
-    $out = Join-Path $Assets 'release-all'
+    $out = Join-Path $Built 'release-all'
 } else {
     if (Test-Path $work) { Remove-Item -Recurse -Force $work }
     git clone -q --branch main . $work

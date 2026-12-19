@@ -3,7 +3,8 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.fxterm</groupId>
     <artifactId>fxterm-tabs-parent</artifactId>
-    <version>0.4.0</version>
+    <!-- the one place the version is written: the modules and release.ps1 read it from here -->
+    <version>${revision}</version>
     <packaging>pom</packaging>
     <description>fxterm-tabs (FxTerminalTabs): a Windows terminal with vertical tabs and sleeping tabs, made for long Claude Code sessions.</description>
 
@@ -36,6 +37,7 @@
     </modules>
 
     <properties>
+        <revision>0.5.0</revision>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jeditermfx.version>1.1.0</jeditermfx.version>
@@ -141,6 +143,15 @@
             <activation><property><name>org.name</name></property></activation>
             <build>
                 <plugins>
+                    <!-- the published poms carry the number, not ${revision} -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId><artifactId>flatten-maven-plugin</artifactId><version>1.6.0</version>
+                        <configuration><updatePomFile>true</updatePomFile><flattenMode>resolveCiFriendliesOnly</flattenMode></configuration>
+                        <executions>
+                            <execution><id>flatten</id><phase>process-resources</phase><goals><goal>flatten</goal></goals></execution>
+                            <execution><id>flatten-clean</id><phase>clean</phase><goals><goal>clean</goal></goals></execution>
+                        </executions>
+                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-source-plugin</artifactId><version>3.3.1</version>
                         <executions><execution><id>attach-sources</id><goals><goal>jar-no-fork</goal></goals></execution></executions>

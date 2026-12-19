@@ -29,7 +29,7 @@ $gh = if ($env:GH) { $env:GH } else { 'gh' }
 # MVN: the Maven to build with (the release wants a plain Maven 3); set it once in your own environment, not here
 $mvn = if ($env:MVN) { $env:MVN } else { 'mvn' }
 $repo = 'fxterm/tabs'
-$version = ([xml](Get-Content pom.xml)).project.version
+$version = ([xml](Get-Content pom.xml)).project.properties.revision
 $tag = "v$version"
 function Sha([string]$ref) { @(git rev-parse $ref) | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1 }
 

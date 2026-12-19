@@ -41,6 +41,9 @@ public final class Control {
               lag id=                                typing lag of a running tab, ms, last 256 samples: echo (key until the program's answer is in),
                                                      drawn (key until it is painted), frame (cost of one repaint): {n,p50,p95,max} each. A read
               toc id= [go=<n>]                       the turns of a Claude tab (user messages, Claude's replies): {n,user,text}; go=<n> shows turn n and holds the view there
+              files id= [open=true|false] [refresh=true] [only=<folder>]
+                                                     the Files panel of a tab: {open, root, pinned, text, rows:[{name,dir,note}]} (the top level of the tree).
+                                                     open= opens/closes it (like F5), refresh=true is the refresh button, only= is "Show this folder only"
               wait id= text=|regex= [timeout=ms]     answers when the visible screen contains it: {matched,row,version}, else error timeout
                                                      (default 30000, max 600000). Waits on its own thread, holds up nothing. A read
               scroll id= by=<lines>|top=true|bottom=true
@@ -336,6 +339,7 @@ public final class Control {
             case "screen" -> ScreenView.read(tab(app, r), r.path("since").asLong(-1), out);
             case "lag" -> LagView.read(tab(app, r), out);
             case "gfx" -> GfxView.read(app, out);
+            case "files" -> FilesView.read(live(app, r), r, out);
             case "toc" -> TocView.read(tab(app, r), r.path("go").asInt(-1), r.path("profile").asText(""), out);
             case "scroll" -> {
                 var panel = live(app, r).widget.getTerminalPanel();

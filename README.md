@@ -115,6 +115,8 @@ Ctrl+= makes the text bigger, Ctrl+- smaller, and Ctrl+0 goes back to the defaul
 
 Scrolling up to read stays where you put it, however much the program prints meanwhile (Claude Code flushes a whole reply at once, and used to drag the view away). The scroll bar is always there, with a track and a thumb you can see. Scroll to the bottom to follow the output again.
 
+**Files** (F5, or the Files button in the footer) opens a side panel with the folder tree of where the tab is working now. Folders open one level at a time, so a big folder costs nothing until you look into it. Right-click a row to copy its path or to show only that folder; ↻ reads the folder again after the tab moved. Esc closes it. It is off until you open it.
+
 **Contents** (F4, or the Contents button in the footer beside Find) opens a side panel listing the points of the tab: for Claude Code, each message you sent and each reply it gave. Up and Down, or a click, take the terminal to that point and keep the view there while the agent keeps working. "Hold view" keeps the view where it is even at the bottom, "Follow live" goes back. Esc closes the panel. It is off until you open it.
 
 How the points are found is a **profile**: a set of regular expressions (Java syntax, so the same on Windows, Linux and Mac) kept in `~/fxterm/tabs/toc-profiles.json`. The panel has two tabs, **Contents** (F2) and **Profile settings** (F3), and a profile chooser above them. A profile has:
@@ -170,7 +172,7 @@ What differs from Windows:
 - Ctrl+Shift+T new tab, Ctrl+Shift+N new window, Ctrl+Shift+W close tab
 - Ctrl+Tab opens the tab switcher (Ctrl+Shift+Tab opens it one up): type a number or part of a name, Up/Down, Enter; Ctrl+1..9 or Alt+1..9 go straight to a tab
 - Ctrl+Shift+PgUp / PgDn move the tab up / down
-- Ctrl+Shift+E compose, Ctrl+Shift+H history, Ctrl+F find, F4 contents (F2 / F3 switch its tabs)
+- Ctrl+Shift+E compose, Ctrl+Shift+H history, Ctrl+F find, F4 contents (F2 / F3 switch its tabs), F5 files
 - Ctrl+= / Ctrl+- / Ctrl+0 font size
 - On a sleeping tab: Enter or F2 wake, F3 resume its last Claude conversation
 - F11 full screen

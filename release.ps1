@@ -47,7 +47,14 @@ $work = Join-Path $env:TEMP "fxterm-tabs-release-$version"
 if ($Assets) {
     # built on a runner: only trusted when it was built from this very commit
     $from = (Get-Content (Join-Path $Assets 'built-from.txt') -Raw).Trim()
-    if ($from -ne (Sha HEAD)) { throw "the assets were built from $from, HEAD is $(Sha HEAD)" }
+    if ($from -ne (Sha HEAD)) {
+        # a later commit is fine when it changed nothing that goes into the assets (the release script, workflows, notes)
+        $changed = @(git diff --name-only $from HEAD)
+        if ($LASTEXITCODE -ne 0) { throw "the assets were built from $from, which is not in this clone" }
+        $code = @($changed | Where-Object { $_ -notmatch '^(release\.ps1|\.github/|README\.md|changes\.md)$' })
+        if ($code.Count) { throw "the assets were built from $from; since then these changed: $($code -join ', ')" }
+        Write-Host "assets built from $from; HEAD only changed: $($changed -join ', ')"
+    }
     if (Test-Path $work) { Remove-Item -Recurse -Force $work }
     New-Item -ItemType Directory -Path $work | Out-Null
     $out = Join-Path $Assets 'release-all'

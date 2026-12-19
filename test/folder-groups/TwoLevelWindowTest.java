@@ -39,6 +39,13 @@ public class TwoLevelWindowTest {
 
     static String rows() throws IOException { return rows(0); }
 
+    /** The list position of the row with this title (titles may hold spaces: the window's own tab has some). */
+    static int row(String title) throws IOException {
+        var i = 0;
+        for (var t : tabs(0)) { if (t.path("title").asText().equals(title)) return i; i++; }
+        throw new IllegalStateException("no row titled " + title);
+    }
+
     static void is(String expected, String got, String what) { check(got.equals(expected), what + (got.equals(expected) ? "" : "   expected [" + expected + "] got [" + got + "]")); }
 
     static String id(String title) throws IOException {
@@ -139,12 +146,12 @@ public class TwoLevelWindowTest {
         on("close", "n1", "");
 
         // drag: a sub-group within its group, a group past another, a sub-group above every group
-        var at = List.of(rows().split(" ")).indexOf("<alpha>");
+        var at = row("alpha");
         on("drag", "beta", ",\"row\":" + at);
         check(rows().contains("o1 <beta> a2 <alpha> a1 a3 [org2]"), "a sub-group dragged above its sibling: " + rows());
         on("drag", "org2", ",\"row\":" + (at + 1));
         check(rows().contains("[org2] b1 [first] o1 <beta>"), "a group dropped inside another goes to its edge, with no split: " + rows());
-        on("drag", "first", ",\"row\":" + List.of(rows().split(" ")).indexOf("[org2]"));
+        on("drag", "first", ",\"row\":" + row("org2"));
         check(rows().contains("[first] o1 <beta> a2 <alpha> a1 a3 [org2] b1"), "a group moves with its sub-groups: " + rows());
 
         // hide asleep: on a sub-group it keeps the heading; on the group, a sub-group with only hibernated tabs goes too
@@ -199,7 +206,7 @@ public class TwoLevelWindowTest {
         // closing a sub-group's label: its tabs join what is above; closing a group's label with none above: subs become groups
         on("close", "org2", "");
         check(rows().endsWith("<first> a1 o1 a2 a3 b1"), "closing a sub-label keeps its tabs: " + rows());
-        ctl("{\"cmd\":\"separator\",\"title\":\"mine\",\"sub\":true,\"at\":" + (List.of(rows().split(" ")).indexOf("a2")) + "}");
+        ctl("{\"cmd\":\"separator\",\"title\":\"mine\",\"sub\":true,\"at\":" + row("a2") + "}");
         check(rows().endsWith("<first> a1 o1 <mine> a2 a3 b1"), "separator sub=true: " + rows());
 
         // to another window: a sub-group becomes a group there, and a group takes its sub-groups along

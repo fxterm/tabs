@@ -103,8 +103,13 @@ $notes += "Windows and macOS (Apple silicon and Intel), needs Java 25. Windows: 
 $notesFile = Join-Path $work 'release-notes.md'
 [IO.File]::WriteAllText($notesFile, $notes + "`n")
 $assets = (Get-ChildItem $out -File).FullName
-& $gh release create $tag $assets --repo $repo --target (Sha HEAD) --title "Tabs $version" --notes-file $notesFile --latest=false
+# the release first, then one upload per file: a wrapper around gh (gitgate's) passed a list of files as one argument
+& $gh release create $tag --repo $repo --target (Sha HEAD) --title "Tabs $version" --notes-file $notesFile --latest=false
 if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+foreach ($file in $assets) {
+    & $gh release upload $tag $file --repo $repo
+    if ($LASTEXITCODE -ne 0) { throw "gh release upload failed for $file" }
+}
 # Published but NOT latest: releases/latest/download/fxterm-tabs.update.json (what every installed copy reads) still names the
 # old version, so nobody is offered this release until every asset has been fetched and compared, below.
 Write-Host "published $tag (not yet latest)"

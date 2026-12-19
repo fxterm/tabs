@@ -3,7 +3,7 @@
 #   the pushed commit, after a short offscreen test run of the grouping, filter and fold suites. The developer's machine
 #   is too loaded to build three times; release.ps1 -Built then verifies and publishes what this produced.
 # Trigger: workflow_dispatch only. Output: one artifact, kept one day. Nothing is published from here.
-# Expected minutes: estimated 12 (first run not measured yet).
+# Expected minutes: 4.4 (run 50436756559, 2026-12-19: tests 2.3, release assets 0.9, setup 1).
 name: release-build
 
 on:

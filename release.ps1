@@ -1,6 +1,7 @@
 # Publish a Tabs release. Run from this folder:
 #
 #     .\release.ps1 -Changes changes.md            build in a clean clone, publish the version in pom.xml
+#     .\release.ps1 -Assets <dir>                 publish what the release-build workflow built (gh run download ... -n release-assets -D <dir>)
 #     .\release.ps1 -DryRun                        build and checksum only; show what would be published
 #
 # What it does and why:
@@ -19,7 +20,7 @@
 #
 # $env:GH names the GitHub CLI (default gh); $env:MVN the Maven 3 to use.
 
-param([switch]$DryRun, [string]$Changes)
+param([switch]$DryRun, [string]$Changes, [string]$Assets)
 # Not 'Stop': in Windows PowerShell 5.1 a native program's stderr (gitgate's account banner on gh and git, git's CRLF
 # warnings, maven's warnings) becomes a terminating error under Stop. Every native call below checks $LASTEXITCODE.
 $ErrorActionPreference = 'Continue'
@@ -43,39 +44,48 @@ if (-not $DryRun) {
 }
 
 $work = Join-Path $env:TEMP "fxterm-tabs-release-$version"
-if (Test-Path $work) { Remove-Item -Recurse -Force $work }
-git clone -q --branch main . $work
-if ((Sha HEAD) -ne (@(git -C $work rev-parse HEAD) | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1)) { throw 'the clone is not at HEAD' }
+if ($Assets) {
+    # built on a runner: only trusted when it was built from this very commit
+    $from = (Get-Content (Join-Path $Assets 'built-from.txt') -Raw).Trim()
+    if ($from -ne (Sha HEAD)) { throw "the assets were built from $from, HEAD is $(Sha HEAD)" }
+    if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $out = Join-Path $Assets 'release-all'
+} else {
+    if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+    git clone -q --branch main . $work
+    if ((Sha HEAD) -ne (@(git -C $work rev-parse HEAD) | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1)) { throw 'the clone is not at HEAD' }
 
-Write-Host "building $tag in $work"
-for ($i = 1; $i -le 4; $i++) {
-    # the network here drops connections mid-download often enough that one retry is not enough
-    # quoted: Windows PowerShell 5.1 splits an unquoted -Djr.source=url at the dot into two arguments
-    & $mvn '-q' '-B' '-DskipTests' '-f' (Join-Path $work 'pom.xml') '-Djr.source=url' 'clean' 'verify'
-    if ($LASTEXITCODE -eq 0) { break }
-    if ($i -eq 4) { throw 'mvn failed' }
-    Write-Host "build attempt $i failed, retrying"
-}
-$out = Join-Path $work 'app\target\jr\release'
-
-# Then one run per Mac architecture (as cfucli's release.ps1 does): JavaFX carries its natives per platform, so each
-# builds its own jar (fxterm-tabs-mac-aarch64.jar, fxterm-tabs-mac.jar) and the macOS binary that runs it
-# (fxterm-tabs-macos-arm64, fxterm-tabs-macos-x86_64), merging the update file of the run before, so the last one lists
-# Windows and both Macs under this version. Every run writes its own release folder, so they are gathered into one.
-# No 'clean': it would delete the folder of the run before.
-$all = Join-Path $work 'release-all'
-New-Item -ItemType Directory -Path $all | Out-Null
-Copy-Item (Join-Path $out '*') $all
-foreach ($m in @(@('mac-aarch64', 'arm64'), @('mac', 'x86_64'))) {
+    Write-Host "building $tag in $work"
     for ($i = 1; $i -le 4; $i++) {
-        & $mvn '-q' '-B' '-DskipTests' '-f' (Join-Path $work 'pom.xml') "-P$($m[0])" '-Djr.platforms=macos' "-Djr.macosArchitecture=$($m[1])" '-Djr.source=url' "-Djr.updateMergeFrom=$(Join-Path $all 'fxterm-tabs.update.json')" 'verify'
+        # the network here drops connections mid-download often enough that one retry is not enough
+        # quoted: Windows PowerShell 5.1 splits an unquoted -Djr.source=url at the dot into two arguments
+        & $mvn '-q' '-B' '-DskipTests' '-f' (Join-Path $work 'pom.xml') '-Djr.source=url' 'clean' 'verify'
         if ($LASTEXITCODE -eq 0) { break }
-        if ($i -eq 4) { throw "mvn failed for $($m[0])" }
-        Write-Host "build attempt $i for $($m[0]) failed, retrying"
+        if ($i -eq 4) { throw 'mvn failed' }
+        Write-Host "build attempt $i failed, retrying"
     }
-    Copy-Item (Join-Path $out '*') $all -Force
+    $out = Join-Path $work 'app\target\jr\release'
+
+    # Then one run per Mac architecture (as cfucli's release.ps1 does): JavaFX carries its natives per platform, so each
+    # builds its own jar (fxterm-tabs-mac-aarch64.jar, fxterm-tabs-mac.jar) and the macOS binary that runs it
+    # (fxterm-tabs-macos-arm64, fxterm-tabs-macos-x86_64), merging the update file of the run before, so the last one lists
+    # Windows and both Macs under this version. Every run writes its own release folder, so they are gathered into one.
+    # No 'clean': it would delete the folder of the run before.
+    $all = Join-Path $work 'release-all'
+    New-Item -ItemType Directory -Path $all | Out-Null
+    Copy-Item (Join-Path $out '*') $all
+    foreach ($m in @(@('mac-aarch64', 'arm64'), @('mac', 'x86_64'))) {
+        for ($i = 1; $i -le 4; $i++) {
+            & $mvn '-q' '-B' '-DskipTests' '-f' (Join-Path $work 'pom.xml') "-P$($m[0])" '-Djr.platforms=macos' "-Djr.macosArchitecture=$($m[1])" '-Djr.source=url' "-Djr.updateMergeFrom=$(Join-Path $all 'fxterm-tabs.update.json')" 'verify'
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($i -eq 4) { throw "mvn failed for $($m[0])" }
+            Write-Host "build attempt $i for $($m[0]) failed, retrying"
+        }
+        Copy-Item (Join-Path $out '*') $all -Force
+    }
+    $out = $all
 }
-$out = $all
 # SHA256SUMS over everything gathered (each run wrote one for its own files only); the update file is not an asset.
 $sums = Get-ChildItem $out -File | Where-Object { $_.Name -notin @('SHA256SUMS', 'fxterm-tabs.update.json') } | Sort-Object Name |
     ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }

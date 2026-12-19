@@ -51,7 +51,7 @@ if ($Built) {
         # a later commit is fine when it changed nothing that goes into the assets (the release script, workflows, notes)
         $changed = @(git diff --name-only $from HEAD)
         if ($LASTEXITCODE -ne 0) { throw "the assets were built from $from, which is not in this clone" }
-        $code = @($changed | Where-Object { $_ -notmatch '^(release\.ps1|\.github/|README\.md|changes\.md)$' })
+        $code = @($changed | Where-Object { $_ -notmatch '^(release\.ps1|\.github/.*|README\.md|changes\.md)$' })
         if ($code.Count) { throw "the assets were built from $from; since then these changed: $($code -join ', ')" }
         Write-Host "assets built from $from; HEAD only changed: $($changed -join ', ')"
     }

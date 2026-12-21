@@ -26,6 +26,13 @@ public class NewTabTest {
 
     static String q(Object s) { return Control.JSON.valueToTree(s.toString()).toString(); }
 
+    /** The folder that is in `now` once more than in `before`: where the new tab works, wherever its group put it in the list. */
+    static String added(List<String> before, List<String> now) {
+        var left = new ArrayList<>(now);
+        before.forEach(left::remove);
+        return left.size() == 1 ? left.getFirst() : "(" + left.size() + " new rows)";
+    }
+
     static List<String> folders() throws IOException {
         var out = new ArrayList<String>();
         for (var t : ctl("{\"cmd\":\"list\"}").path("windows").get(0).path("tabs")) if (!t.path("separator").asBoolean()) out.add(t.path("folder").asText());
@@ -200,7 +207,7 @@ public class NewTabTest {
         key("enter");
         Thread.sleep(800);
         var after = folders();
-        check(after.size() == before.size() + 1 && after.getLast().equals(ws.resolve("orgtwo", "charlie").toString()), "Enter alone opens a tab in the shown tab's folder: " + after.getLast());
+        check(added(before, after).equals(ws.resolve("orgtwo", "charlie").toString()), "Enter alone opens a tab in the shown tab's folder: " + added(before, after));
         check(!rows().path("open").asBoolean(true), "the popup is closed after Enter");
 
         popup(ws.resolve("orgone", "alpha").toString());
@@ -208,14 +215,14 @@ public class NewTabTest {
         key("enter");
         Thread.sleep(800);
         var now = folders();
-        check(now.size() == after.size() + 1 && now.getLast().equals(ws.resolve("orgone", "alpha").toString()), "a typed path, Enter: a tab opens there: " + now.getLast());
+        check(added(after, now).equals(ws.resolve("orgone", "alpha").toString()), "a typed path, Enter: a tab opens there: " + added(after, now));
 
         popup("zzzznomatch");
         rows();
         key("f2");
         Thread.sleep(800);
         var d = folders();
-        check(d.size() == now.size() + 1 && d.getLast().equals(dflt.toString()), "F2 opens the default folder whatever is typed: " + d.getLast());
+        check(added(now, d).equals(dflt.toString()), "F2 opens the default folder whatever is typed: " + added(now, d));
 
         popup(null);
         rows();

@@ -33,12 +33,34 @@ final class WsInfo implements TwoLevels.Reader {
         return new WsInfo();
     }
 
+    /** True when this folder and every one above it has been read at some time (nothing to read counts as known). */
+    static boolean knows(String where) {
+        for (var f = FolderGroups.folder(where, false); f != null; f = f.getParent()) if (!cache.containsKey(f)) return false;
+        return true;
+    }
+
+    /** The reader over what has been read so far. */
+    static TwoLevels.Reader known() {
+        return new WsInfo();
+    }
+
     private static Found load(Path folder) {
         var ws = json(folder.resolve("wsinfo.json"));
         var proj = json(folder.resolve("prp").resolve("proj.json"));
         return new Found(ws == null ? null : text(ws, "name", text(ws, "shortName", "")),
-                proj == null ? null : text(proj, "longName", null), System.currentTimeMillis());
+                proj == null ? null : heading(proj, folder), System.currentTimeMillis());
     }
+
+    /** A project's name as a heading: its long name while that is short enough to be one, else the folder's name, else (when
+     *  that is long too) its short name. */
+    private static String heading(JsonNode proj, Path folder) {
+        var own = folder.getFileName() == null ? folder.toString() : folder.getFileName().toString();
+        var name = text(proj, "longName", own);
+        if (name.length() > LONG) name = own;
+        return name.length() > LONG ? text(proj, "name", name) : name;
+    }
+
+    private static final int LONG = 28;
 
     /** The file's content; an empty object when it is there but unreadable; null when it is not there. */
     private static JsonNode json(Path file) {

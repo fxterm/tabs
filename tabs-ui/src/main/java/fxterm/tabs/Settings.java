@@ -10,6 +10,10 @@ public final class Settings {
 
     public boolean autoHibernate, onlyWhenRamShort = true;
     public int ramShortMb = 2048, idleMin = 30, warnSeconds = 10;
+    /** A new tab goes to the group of its folder when that lies in a workspace; and a plain shell's tab goes along after a cd. */
+    public boolean placeByFolder = true, followFolder;
+    /** When the last tab leaves a group: "ask" (a row under the list), "close" the label by itself, or "keep" it. */
+    public String emptyGroups = "ask";
 
     static Settings cur = new Settings();
     static boolean persist;

@@ -84,7 +84,7 @@ public final class Sidebar {
         plus.setMinWidth(Region.USE_PREF_SIZE);
         var separatorButton = button("⎯ label", small, "New separator: a label that groups the tabs under it (drag it into place)",
                 e -> app.insertSeparator(null, false));
-        var byFolder = button("▤ folders", small, "Group the tabs by their folders: two levels (org and repo, or workspace and org), or one", null);
+        var byFolder = button("▤ organize", small, "Put every tab in the group of its folder: workspace, org, project; undo; fold and hibernate groups", null);
         byFolder.setOnAction(e -> foldersMenu(byFolder));
         var row = new HBox(0, plus, separatorButton, byFolder);
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -102,23 +102,29 @@ public final class Sidebar {
 
     /** The ▤ folders menu, above its button: group in two levels, or by one folder, or undo the last grouping. */
     private void foldersMenu(Button anchor) {
-        var orgs = new MenuItem("Org, then repo  (code\\org\\repo → org / repo)");
-        orgs.setOnAction(x -> app.groupInTwo(false));
-        var spaces = new MenuItem("Workspace, then org  (code\\org\\repo → code / org)");
-        spaces.setOnAction(x -> app.groupInTwo(true));
-        var parent = new MenuItem("By parent folder  (C:\\code\\org\\repo → org)");
-        parent.setOnAction(x -> app.groupByFolder(true));
-        var own = new MenuItem("By the tab's own folder  (C:\\code\\org\\repo → repo)");
-        own.setOnAction(x -> app.groupByFolder(false));
-        var undo = new MenuItem("Undo grouping  (the tabs' order and labels from before)");
-        undo.setOnAction(x -> app.undoGrouping());
+        var tree = item("Organize all tabs:  workspace › org › project", () -> Organizer.ask(app));
+        var shown = app.selected();
+        var one = item("Move the shown tab to its folder's group", () -> { if (shown != null) Placement.toItsPlace(app, shown); });
+        one.setDisable(shown == null);
+        var follow = new CheckMenuItem("A shell's tab follows its folder (after cd)");
+        follow.setSelected(Settings.cur.followFolder);
+        follow.setOnAction(x -> { Settings.cur.followFolder = follow.isSelected(); Settings.save(); });
+        var fewer = new Menu("Organize in one or two levels");
+        fewer.getItems().addAll(item("Org, then repo  (code\\org\\repo → org / repo)", () -> app.groupInTwo(false)),
+                item("Workspace, then org  (code\\org\\repo → code / org)", () -> app.groupInTwo(true)),
+                item("By parent folder  (C:\\code\\org\\repo → org)", () -> app.groupByFolder(true)),
+                item("By the tab's own folder  (C:\\code\\org\\repo → repo)", () -> app.groupByFolder(false)));
+        var undo = item("Undo organizing  (the tabs' order and labels from before)", app::undoGrouping);
         undo.setDisable(app.grouped == null);
         var fold = new Menu("Fold");
         fold.getItems().addAll(foldAll());
         var sleep = new Menu("Hibernate");
         sleep.getItems().addAll(item("All but the shown tab's group…", () -> app.askHibernate(null, true)),
                 item("All tabs…", () -> app.askHibernate(null, false)));
-        new ContextMenu(orgs, spaces, new SeparatorMenuItem(), parent, own, new SeparatorMenuItem(), undo, new SeparatorMenuItem(), fold, sleep)
+        var empty = EmptyGroups.of(app);
+        var closeEmpty = item("Close empty groups" + (empty.isEmpty() ? "" : "  (" + empty.size() + ")"), () -> EmptyGroups.close(app, EmptyGroups.of(app)));
+        closeEmpty.setDisable(empty.isEmpty());
+        new ContextMenu(tree, undo, closeEmpty, one, new SeparatorMenuItem(), follow, emptyMenu(), new SeparatorMenuItem(), fewer, fold, sleep)
                 .show(anchor, javafx.geometry.Side.TOP, 0, 0);
     }
 
@@ -131,6 +137,7 @@ public final class Sidebar {
     private List<MenuItem> foldAll() {
         return List.of(item("Collapse all", () -> app.fold("all", null)),
                 item("Show headings only (groups open, sub-groups folded)", () -> app.fold("headings", null)),
+                item("Show headings down to the projects", () -> app.fold("projects", null)),
                 item("Expand all", () -> app.fold("none", null)));
     }
 
@@ -151,7 +158,9 @@ public final class Sidebar {
             }
             e.consume();
         });
-        var box = new VBox(toolbar, filter, list, addButtons);
+        emptyNote.setVisible(false);
+        emptyNote.setManaged(false);
+        var box = new VBox(toolbar, filter, list, emptyNote, addButtons);
         box.setStyle(Ui.sidebar(theme));
         box.setMinWidth(160);
         if (bar != null) {
@@ -166,6 +175,48 @@ public final class Sidebar {
         return box;
     }
 
+    /** Under the list: says which groups were left with no tab and offers to close them. It takes no key and no focus. */
+    private final VBox emptyNote = new VBox(4);
+
+    void askEmpty(List<TerminalTab> labels) {
+        emptyNote.setVisible(!labels.isEmpty());
+        emptyNote.setManaged(!labels.isEmpty());
+        if (labels.isEmpty()) return;
+        var names = labels.stream().map(TerminalTab::shown).collect(Collectors.joining(", "));
+        var text = new Label((labels.size() == 1 ? "This group has no tabs left: " : "These groups have no tabs left: ") + names);
+        text.setWrapText(true);
+        text.setStyle("-fx-text-fill: " + theme.foreground + "; -fx-font-size: 11.5;");
+        Runnable done = () -> askEmpty(List.of());
+        var always = Footer.button("Always", "#4a4a4a", "Close a group by itself whenever its last tab leaves (the organize menu changes it back)", () -> {
+            Settings.cur.emptyGroups = "close";
+            Settings.save();
+            EmptyGroups.close(app, stillEmpty(labels));
+        });
+        var row = new FlowPane(4, 4, Footer.button("Close", theme.colors.get(4), "Remove the label", () -> EmptyGroups.close(app, stillEmpty(labels))),
+                Footer.button("Keep", "#4a4a4a", "Leave the label where it is", done), always);
+        emptyNote.getChildren().setAll(text, row);
+        emptyNote.setStyle("-fx-background-color: " + Ui.shade(theme.background, 12) + "; -fx-background-radius: 6; -fx-padding: 6 8 6 8;");
+        VBox.setMargin(emptyNote, new javafx.geometry.Insets(4, 6, 2, 6));
+        node.layout();
+    }
+
+    private List<TerminalTab> stillEmpty(List<TerminalTab> labels) {
+        askEmpty(List.of());
+        return EmptyGroups.of(app).stream().filter(labels::contains).toList();
+    }
+
+    /** What happens when the last tab leaves a group, as a choice of three. */
+    private Menu emptyMenu() {
+        var m = new Menu("When a group is left with no tab");
+        for (var c : List.of(List.of("ask", "Ask (a row under the list)"), List.of("close", "Close it by itself"), List.of("keep", "Keep it"))) {
+            var i = new RadioMenuItem(c.getLast());
+            i.setSelected(c.getFirst().equals(Settings.cur.emptyGroups));
+            i.setOnAction(e -> { Settings.cur.emptyGroups = c.getFirst(); Settings.save(); });
+            m.getItems().add(i);
+        }
+        return m;
+    }
+
     /** The title bar's icon, in the window's colour. */
     void icon() {
         if (bar != null) bar.icon(WindowLook.icon("icon-256.png", app.colour));
@@ -173,7 +224,7 @@ public final class Sidebar {
 
     /** The list as tall as the rows in sight. */
     void fit() {
-        var height = app.tabs.stream().mapToDouble(t -> app.folded(t) ? 0 : !t.separator ? ROW : t.sub ? SUB_ROW : SEPARATOR_ROW).sum() + 6;
+        var height = app.tabs.stream().mapToDouble(t -> app.folded(t) ? 0 : !t.separator ? ROW : t.level > 0 ? SUB_ROW : SEPARATOR_ROW).sum() + 6;
         if (list.getPrefHeight() != height) list.setPrefHeight(height);
     }
 
@@ -233,14 +284,32 @@ public final class Sidebar {
         icon(above, "↥");
         icon(below, "↧");
         icon(others, "⊠");
-        var group = new MenuItem("Insert separator above…");
+        var toFolder = item("Move to its folder's group", () -> Placement.toItsPlace(app, t));
+        icon(toFolder, "▤");
+        var toGroup = new Menu("Move to group");
+        toGroup.getItems().addAll(groupChoices(t));
+        icon(toGroup, "⇲");
+        var group = new MenuItem("Insert label above (same level as its group)…");
         group.setOnAction(e -> app.insertSeparator(t, false));
         icon(group, "\u2014");
-        var subGroup = new MenuItem("Insert sub-group above…");
+        var subGroup = new MenuItem("Insert sub-group label above…");
         subGroup.setOnAction(e -> app.insertSeparator(t, true));
         icon(subGroup, "-");
-        return new ContextMenu(copyDir, copyCmd, new SeparatorMenuItem(), rename, colour, duplicate, pin, cancelWarn, sleep, moveTo, group, subGroup,
-                new SeparatorMenuItem(), close, above, below, others);
+        return new ContextMenu(copyDir, copyCmd, new SeparatorMenuItem(), rename, colour, duplicate, pin, cancelWarn, sleep, new SeparatorMenuItem(),
+                toFolder, toGroup, moveTo, group, subGroup, new SeparatorMenuItem(), close, above, below, others);
+    }
+
+    /** Every group of every window, written as its way down ("code › org › repo"), for moving a tab there. */
+    private List<MenuItem> groupChoices(TerminalTab t) {
+        var out = new ArrayList<MenuItem>();
+        for (var w : app.app.windows) for (var h : w.tabs) {
+            if (!h.separator) continue;
+            var i = item((app.app.windows.size() > 1 ? w.windowLabel() + ":  " : "") + Groups.way(w, h), () -> { Placement.into(w, h, t); t.byHand = true; });
+            i.setDisable(w.headOf(t) == h);
+            out.add(i);
+        }
+        if (out.isEmpty()) out.add(new MenuItem("(no groups yet)"));
+        return out;
     }
 
     /** The colour choices (none, then the theme's six), each handed to what the menu is for. */
@@ -268,10 +337,12 @@ public final class Sidebar {
         var group = new MenuItem("Insert separator above…");
         group.setOnAction(e -> app.insertSeparator(t, false));
         icon(group, "\u2014");
-        var level = new MenuItem(t.sub ? "Make it a group" : "Make it a sub-group of the group above");
-        level.setOnAction(e -> { t.sub = !t.sub; app.fixLevels(); app.refresh(); });
-        level.setDisable(!t.sub && app.tabs.stream().limit(app.tabs.indexOf(t)).noneMatch(x -> x.separator));
-        icon(level, t.sub ? "⇤" : "⇥");
+        var in = item("Put it inside the group above", () -> app.shift(t, 1));
+        in.setDisable(t.level >= app.deepest(t));
+        icon(in, "⇥");
+        var out = item("Take it one level out", () -> app.shift(t, -1));
+        out.setDisable(t.level == 0);
+        icon(out, "⇤");
         var remove = new MenuItem("Close group (choose: keep its tabs or close them)");
         remove.setOnAction(e -> app.closeGroup(t));
         icon(remove, "\u2715");
@@ -296,7 +367,7 @@ public final class Sidebar {
         fresh.setOnAction(e -> app.app.moveGroupTo(app, t, null));
         moveTo.getItems().add(fresh);
         icon(moveTo, "↗");
-        var kind = t.sub ? "sub-group" : "group";
+        var kind = t.level > 0 ? "sub-group" : "group";
         var folding = new Menu("Fold more");
         folding.getItems().add(item("Focus: open this " + kind + ", fold all others", () -> app.fold("focus", t)));
         if (app.group(t).stream().skip(1).anyMatch(x -> x.separator))
@@ -308,7 +379,7 @@ public final class Sidebar {
         sleeping.getItems().addAll(item("This " + kind + "'s tabs…", () -> app.askHibernate(t, false)),
                 item("All tabs outside this " + kind + "…", () -> app.askHibernate(t, true)));
         icon(sleeping, "☾");
-        return new ContextMenu(fold, folding, sleeping, hide, rename, colour, moveTo, group, level, new SeparatorMenuItem(), remove);
+        return new ContextMenu(fold, folding, sleeping, hide, rename, colour, moveTo, group, in, out, new SeparatorMenuItem(), remove);
     }
 
     static void icon(MenuItem item, String glyph) {

@@ -8,5 +8,7 @@ OUT="$(mktemp -d)"; WOUT="$(cygpath -w "$OUT")"
 trap 'rm -rf "$OUT"' EXIT
 javac -d "$WOUT" "$SRC\\FolderGroups.java" "$(cygpath -w "$HERE/FolderGroupsTest.java")" || { echo "HARNESS: compile failed"; exit 2; }
 java -cp "$WOUT" fxterm.tabs.FolderGroupsTest || exit 1
-javac -d "$WOUT" "$SRC\\FolderGroups.java" "$SRC\\TwoLevels.java" "$(cygpath -w "$HERE/TwoLevelsTest.java")" || { echo "HARNESS: compile failed"; exit 2; }
-java -cp "$WOUT" fxterm.tabs.TwoLevelsTest
+javac -d "$WOUT" "$SRC\\FolderGroups.java" "$SRC\\TwoLevels.java" "$SRC\\FolderTree.java" "$(cygpath -w "$HERE/TwoLevelsTest.java")" || { echo "HARNESS: compile failed"; exit 2; }
+java -cp "$WOUT" fxterm.tabs.TwoLevelsTest || exit 1
+javac -d "$WOUT" -cp "$WOUT" "$(cygpath -w "$HERE/FolderTreeTest.java")" || { echo "HARNESS: compile failed"; exit 2; }
+java -cp "$WOUT" fxterm.tabs.FolderTreeTest

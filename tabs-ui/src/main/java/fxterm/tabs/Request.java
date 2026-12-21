@@ -4,8 +4,9 @@ import module java.base;
 
 /** What a launch asks for, in Tabby's own command-line words so callers written for Tabby keep working:
  *  `open [dir]` a shell in dir, `run <command...>` a tab running that command, nothing at all: just show the window.
- *  `--group <label>` right after the verb puts the tab at the end of that group; without it the tab goes to the group of the
- *  tab the launch came from (`from`, that tab's FXTERM_TABS_TAB). */
+ *  Right after the verb, `--group <label or way>` ("code/org/repo") puts the tab at the end of that group and `--dir <folder>`
+ *  says where it works; without a group it goes to the group of its folder, else to that of the tab the launch came from
+ *  (`from`, that tab's FXTERM_TABS_TAB). */
 public final class Request {
 
     public String kind = "show", cwd, group, from;
@@ -22,9 +23,10 @@ public final class Request {
         switch (args.getFirst()) {
             case "open", "run" -> {
                 r.kind = args.getFirst();
-                if (!rest.isEmpty() && rest.getFirst().equals("--group")) {
-                    if (rest.size() < 2) throw new IllegalArgumentException("--group needs a label: fxterm-tabs " + r.kind + " --group <label> ...");
-                    r.group = rest.get(1);
+                while (!rest.isEmpty() && (rest.getFirst().equals("--group") || rest.getFirst().equals("--dir"))) {
+                    var group = rest.getFirst().equals("--group");
+                    if (rest.size() < 2) throw new IllegalArgumentException(rest.getFirst() + (group ? " needs a label: " : " needs a folder: ") + "fxterm-tabs " + r.kind + " " + rest.getFirst() + (group ? " <label> ..." : " <folder> ..."));
+                    if (group) r.group = rest.get(1); else r.cwd = Path.of(r.cwd).resolve(rest.get(1)).toString();
                     rest = rest.subList(2, rest.size());
                 }
                 if (r.kind.equals("open") && !rest.isEmpty()) r.cwd = Path.of(r.cwd).resolve(rest.getFirst()).toString();

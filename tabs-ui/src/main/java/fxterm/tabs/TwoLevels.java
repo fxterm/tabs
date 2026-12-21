@@ -18,7 +18,7 @@ final class TwoLevels {
 
     /** A group: its label, its sub-groups (none for a sub-group, or when everything belongs together), and the places (in
      *  the list given to plan) of the tabs directly under it. */
-    record Group(String label, List<Integer> members, List<Group> subs) { }
+    record Group(String label, List<Integer> members, List<Group> subs, Path folder) { }
 
     /** Where one tab belongs: `bucket` keeps the groups of one workspace together, `top` is the group's folder, `sub` the
      *  sub-group's (null when the tab is exactly at the upper level). */
@@ -47,6 +47,7 @@ final class TwoLevels {
     }
 
     private static Group group(String label, List<Integer> members, List<Place> places, Reader reader) {
+        var top = places.get(members.getFirst()).top;
         var bySub = new LinkedHashMap<String, List<Integer>>();
         var direct = new ArrayList<Integer>();
         for (var i : members) {
@@ -54,18 +55,17 @@ final class TwoLevels {
             if (sub == null) direct.add(i);
             else bySub.computeIfAbsent(key(sub), k -> new ArrayList<>()).add(i);
         }
-        if (bySub.size() < 2) return new Group(label, members, List.of());
+        if (bySub.size() < 2) return new Group(label, members, List.of(), top);
         var lists = List.copyOf(bySub.values());
         var names = labels(lists.stream().map(m -> places.get(m.getFirst()).sub).toList(), reader);
         var subs = new ArrayList<Group>();
-        for (var i = 0; i < lists.size(); i++) subs.add(new Group(names.get(i), lists.get(i), List.of()));
-        return new Group(label, direct, subs);
+        for (var i = 0; i < lists.size(); i++) subs.add(new Group(names.get(i), lists.get(i), List.of(), places.get(lists.get(i).getFirst()).sub));
+        return new Group(label, direct, subs, top);
     }
 
     private static Place place(Path f, boolean workspaceTop, Reader reader) {
         if (f == null) return new Place(null, null, null);
-        var ws = f;
-        while (ws != null && reader.workspace(ws) == null) ws = ws.getParent();
+        var ws = FolderTree.workspace(f, reader);
         if (ws == null) {
             var up = f.getParent();
             // a folder directly under a drive root (a container such as a drive's top folder) is never a group of its own
@@ -101,7 +101,7 @@ final class TwoLevels {
         return out;
     }
 
-    private static String name(Path f, Reader reader) {
+    static String name(Path f, Reader reader) {
         if (f == null) return "(no folder)";
         var ws = reader.workspace(f);
         if (ws != null && !ws.isBlank()) return ws;

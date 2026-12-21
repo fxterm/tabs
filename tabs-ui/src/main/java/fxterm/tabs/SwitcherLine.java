@@ -112,7 +112,7 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
         number.setMaxSize(22, 22);
         number.setAlignment(Pos.CENTER);
         var asks = t.attention();
-        var name = label((asks && !TabCell.attention(t.shown()) ? "D83DDD14 " : "") + r.text, "-fx-text-fill: " + (asks ? Ui.ASKING : theme.foreground) + "; -fx-font-size: 14;" + (asks ? " -fx-font-weight: bold;" : ""));
+        var name = label((asks && !TabCell.attention(t.shown()) ? "\uD83D\uDD14 " : "") + r.text, "-fx-text-fill: " + (asks ? Ui.ASKING : theme.foreground) + "; -fx-font-size: 14;" + (asks ? " -fx-font-weight: bold;" : ""));
         name.setMinWidth(0);
         var folder = Path.of(t.where()).getFileName();
         var where = label(folder == null ? t.where() : folder.toString(), "-fx-text-fill: " + dim() + "; -fx-font-size: 11.5;");

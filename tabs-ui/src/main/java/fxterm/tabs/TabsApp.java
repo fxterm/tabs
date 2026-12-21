@@ -95,6 +95,8 @@ public final class TabsApp extends Application {
         IdleTrim.start();
         new Hibernator(this::hidden, options, s -> history.record(s, "hibernated"), this::refreshAll).start();
         ram = new RamWatch(this::allTabs, this::refreshAll);
+        ram.moved = Placement::moved;
+        ProjectIcon.changed = () -> windows.forEach(w -> { w.lastRows = null; w.refreshSoon(); });
         ram.start();
         reader.changed = () -> windows.forEach(w -> w.footer.reading(reader));
         // a test run (off-screen, or its own state file) does not go to the network unless asked to
@@ -177,7 +179,7 @@ public final class TabsApp extends Application {
         // what was above the tab the window opened with goes above it, the rest follows it
         var k = block.indexOf(first);
         for (var i = 0; i < block.size(); i++) if (i != k) moveTo(block.get(i), to, i < k ? i : Integer.MAX_VALUE);
-        to.fixLevels();
+        to.settle(head);
         from.fixLevels();
         to.refresh();
         to.stage.toFront();
@@ -192,7 +194,7 @@ public final class TabsApp extends Application {
         var block = from.group(head);
         var place = at >= to.tabs.size() ? Integer.MAX_VALUE : to.slot(head, at);
         for (var i = 0; i < block.size(); i++) moveTo(block.get(i), to, place == Integer.MAX_VALUE ? place : place + i);
-        to.fixLevels();
+        to.settle(head);
         from.fixLevels();
         to.refresh();
     }

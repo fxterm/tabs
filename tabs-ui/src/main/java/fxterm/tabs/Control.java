@@ -24,7 +24,7 @@ public final class Control {
                                                      group (made at the end of the window when there is none). from=<tab id>: in
                                                      the group of that tab (the launcher sends its FXTERM_TABS_TAB); without
                                                      either, the end of the window
-              separator title= [at=] [window=] [sub=true]  a separator row at index at (end if left out); sub: a sub-group's
+              separator title= [at=] [window=] [level=0]  a separator row at index at (end if left out); level 1 a sub-group's (or sub=true), 2 one inside that
               select id=                             show that tab
               move id= to= [window=]                 to index `to` of its window, or of another window (a label takes its group along)
               drag id= row= [after=true|false]        as a mouse drop on list row `row` (top or bottom half)
@@ -48,11 +48,11 @@ public final class Control {
                                                      (default 30000, max 600000). Waits on its own thread, holds up nothing. A read
               scroll id= by=<lines>|top=true|bottom=true
               group-by-folder [window=0] [parent=true]  group the window's tabs by folder (parent=false: by the tab's own folder)
-              group-by-folder levels=org|workspace   in two levels: org then repo, or workspace then org
+              group-by-folder levels=org|workspace|all   in two levels: org then repo, or workspace then org; all: like organize
               undo-grouping [window=0]               undo the last group-by-folder (ok false when there is nothing to undo)
               filter [text=] [window=0]               list only the tabs matching every word (empty: all)
               hibernate id=   wake id=   close id=
-              fold how=all|headings|none [window=0]  fold or unfold many groups; how=open|inside|focus id=<label> about one
+              fold how=all|headings|projects|none [window=0]  fold or unfold many groups; how=open|inside|focus id=<label> about one
               hibernate-many [id=<label>] [others=true]  the label's tabs (or every tab), or all others; busy and pinned ones stay
               show [window=]                         bring a window forward (what a bare `fxterm-tabs` launch does)
               window-new                             a new window with a fresh tab
@@ -61,7 +61,8 @@ public final class Control {
               switcher [window=0] [step=1] [query=]  open the Ctrl+Tab popup, optionally with text typed in its box
               switcher-shot file=<png>               a picture of the open popup;  switcher-close  closes it;  switcher-key spec=  a key to it
               attention [on|off]                    a bell on the calling tab (run inside it): rings once, asks the user to switch to it; off takes it away
-              whoami                                 run inside a tab: its id, window index, group and subgroup (null when none), folder; read-only, about the caller only
+              whoami                                 run inside a tab: its id, window index, path (its groups, the outermost first), group and subgroup
+                                                     (null when none), folder; read-only, about the caller only
               window-name [window=0] name=           name a window (empty: Window N);  window-colour [window=0] colour=#rrggbb (empty or none: no colour)
               events [n=20]                          the last events from the event log
               gfx                                    graphics memory: the texture pool (used, limit), the screen each live tab holds (estimate),
@@ -70,7 +71,7 @@ public final class Control {
                                                      90% full, its limit goes up 256 MB so frames paint again, then a GC. Ends nothing. Answers the
                                                      pool before and after
             Ids come from `list`; they last while Tabs runs. Windows count from 0, tabs from 0 in list order.
-            """;
+            """ + TreeCtl.HELP;
 
     /**
      * A launch hands its request to the running window through the control socket: `new` opens the tab in whichever window
@@ -225,7 +226,10 @@ public final class Control {
         if (!cmd.equals("screen") && !cmd.equals("tail") && !cmd.equals("lag") && !cmd.equals("gfx")) Events.log("ctl", "request", req);
         if (cmd.equals("wait")) return Wait.run(app, req).toString();
         if (cmd.equals("release")) return GfxView.release(app).toString();
+        if (cmd.equals("organize") || cmd.equals("group-by-folder") && req.path("levels").asText().equals("all")) return TreeCtl.organize(app, req).toString();
         if (cmd.equals("group-by-folder") && req.has("levels")) return groupInTwo(app, req).toString();
+        // the folder is read from disk here, so that the tab goes straight to its group
+        if ((cmd.equals("new") || cmd.equals("place")) && req.hasNonNull("dir") && !WsInfo.knows(req.get("dir").asText())) WsInfo.read(List.of(req.get("dir").asText()));
         Platform.runLater(() -> {
             try {
                 var out = JSON.createObjectNode().put("ok", true);
@@ -250,7 +254,7 @@ public final class Control {
         Platform.runLater(() -> {
             try {
                 var levels = r.path("levels").asText();
-                if (!levels.equals("org") && !levels.equals("workspace")) throw new IllegalArgumentException("levels=org or levels=workspace");
+                if (!levels.equals("org") && !levels.equals("workspace")) throw new IllegalArgumentException("levels=org, levels=workspace or levels=all");
                 window(app, r).groupInTwo(levels.equals("workspace")).whenComplete((v, e) -> {
                     if (e == null) result.complete(null); else result.completeExceptionally(e);
                 });
@@ -278,6 +282,7 @@ public final class Control {
 
     static void run(TabsApp app, JsonNode r, ObjectNode out) {
         var cmd = r.path("cmd").asText();
+        if (TreeCtl.run(app, r, out)) return;
         switch (cmd) {
             case "list" -> out.set("windows", list(app));
             case "new" -> {
@@ -298,14 +303,18 @@ public final class Control {
                 var t = caller(app, r);
                 out.put("id", t.id).put("window", app.windows.indexOf(t.owner)).put("title", t.shown()).put("folder", t.where());
                 out.putNull("group").putNull("subgroup");
-                for (var head : t.owner.heads(t)) out.put(head.sub ? "subgroup" : "group", head.shown());
+                var path = out.putArray("path");
+                for (var head : t.owner.heads(t).reversed()) {
+                    path.add(head.shown());
+                    out.put(head.level > 0 ? "subgroup" : "group", head.shown());
+                }
             }
             case "separator" -> {
                 var w = window(app, r);
                 var sep = TerminalTab.separator(app.options, app.theme, need(r, "title"));
                 w.tabs.add(Math.clamp(r.path("at").asInt(w.tabs.size()), 0, w.tabs.size()), sep);
                 sep.owner = w;
-                sep.sub = r.path("sub").asBoolean(false);
+                sep.level = r.path("level").asInt(r.path("sub").asBoolean(false) ? 1 : 0);
                 w.fixLevels();
                 w.refresh();
                 out.put("id", sep.id);
@@ -314,7 +323,9 @@ public final class Control {
             case "move" -> {
                 var t = tab(app, r);
                 var to = r.path("to").asInt();
-                if (r.has("window") && t.separator && window(app, r) != t.owner) app.moveGroupAt(t.owner, t, window(app, r), to);
+                t.byHand = true;
+                if (r.hasNonNull("group")) TreeCtl.into(app, r, out);
+                else if (r.has("window") && t.separator && window(app, r) != t.owner) app.moveGroupAt(t.owner, t, window(app, r), to);
                 else if (r.has("window")) app.moveTo(t, window(app, r), to);
                 else t.owner.move(t, to);
             }
@@ -382,7 +393,7 @@ public final class Control {
                 out.put("tabs", which.size());
             }
             case "wake" -> { var t = tab(app, r); t.owner.wake(t); }
-            case "close" -> { var t = tab(app, r); var w = t.owner; w.close(t); if (t.separator) { w.fixLevels(); w.refresh(); } }
+            case "close" -> { var t = tab(app, r); var w = t.owner; if (t.separator) w.promoteInside(t); w.close(t); if (t.separator) { w.fixLevels(); w.refresh(); } }
             case "window-new" -> out.put("window", app.windows.indexOf(app.newWindow(null, Double.NaN, Double.NaN, app.windows.getFirst())));
             case "shot" -> Snapshot.write(window(app, r).scene, need(r, "file"));
             case "attention" -> {
@@ -439,7 +450,8 @@ public final class Control {
             for (var t : w.tabs) {
                 var n = tabs.addObject().put("id", t.id).put("index", w.tabs.indexOf(t)).put("title", t.shown());
                 if (t.separator) {
-                    n.put("separator", true).put("sub", t.sub).put("collapsed", t.collapsed).put("hideAsleep", t.hideAsleep);
+                    n.put("separator", true).put("sub", t.level > 0).put("level", t.level).put("collapsed", t.collapsed).put("hideAsleep", t.hideAsleep);
+                    if (t.folder != null) n.put("folder", t.folder);
                     if (w.folded(t)) n.put("folded", true);
                     continue;
                 }

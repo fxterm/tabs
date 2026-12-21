@@ -27,6 +27,8 @@ public final class TabCell extends ListCell<TerminalTab> {
     final HBox row;
     final Tooltip tip = new Tooltip();
     final javafx.scene.image.ImageView project = new javafx.scene.image.ImageView();
+    /** Stands in for the picture of a project that has none: its first letter on its own colour. */
+    final Label letter = new Label();
     /** The tab being dragged, from any window (one drag at a time in the process). */
     static TerminalTab dragged;
 
@@ -36,8 +38,7 @@ public final class TabCell extends ListCell<TerminalTab> {
 
     /** How deep a row sits in the tree (TreeLines). */
     private int depth(TerminalTab t) {
-        if (t.separator) return t.sub && side.app.headOf(t) != null ? 1 : 0;
-        return side.app.heads(t).size();
+        return t.separator && t.level == 0 ? 0 : side.app.heads(t).size();
     }
 
     @Override
@@ -116,7 +117,10 @@ public final class TabCell extends ListCell<TerminalTab> {
         project.setFitWidth(22);
         project.setFitHeight(22);
         project.setSmooth(true);
-        var iconBox = new StackPane(project);
+        letter.setMinSize(20, 20);
+        letter.setMaxSize(20, 20);
+        letter.setAlignment(Pos.CENTER);
+        var iconBox = new StackPane(project, letter);
         iconBox.setAlignment(Pos.CENTER);
         iconBox.setMinHeight(26);
         HBox.setHgrow(iconBox, Priority.ALWAYS);
@@ -231,7 +235,10 @@ public final class TabCell extends ListCell<TerminalTab> {
         });
         // in a narrow list the name shortens, not the count of hidden or hibernated tabs
         zz.setMinWidth(Region.USE_PREF_SIZE);
-        sepRow = new HBox(6, arrow, sepLabel, sepLine, zz);
+        headIcon.setFitWidth(14);
+        headIcon.setFitHeight(14);
+        headIcon.setSmooth(true);
+        sepRow = new HBox(6, arrow, headIcon, sepLabel, sepLine, zz);
         sepRow.setAlignment(Pos.CENTER_LEFT);
         // a click on a label (not the end of a drag) folds or unfolds its group
         setOnMouseClicked(e -> {
@@ -283,12 +290,18 @@ public final class TabCell extends ListCell<TerminalTab> {
             // the label, its arrow and its line take the group's colour, which the tabs under it wear as their side bar
             var own = side.app.colourOf(t);
             var group = own != null ? own : side.theme.colors.get(4);
-            var sub = t.sub;
+            var sub = t.level > 0;
+            var deep = t.level > 1;
             // a sub-group's heading is light: indented, smaller, as written, without the line
             // the title is a soft pill in the group's own colour, a shade off the list's dark
-            var pill = Ui.mix(side.theme.background, group, sub ? 0.14 : 0.22);
-            sepLabel.setStyle("-fx-text-fill: " + group + "; -fx-background-color: " + pill + "; -fx-background-radius: 9; -fx-padding: 1 8 1 8;"
-                    + (sub ? " -fx-font-size: 11;" : " -fx-font-size: 11.5; -fx-font-weight: bold;"));
+            // from the third level on, plain text without the pill: the tree's lines carry the depth
+            var pill = deep ? "transparent" : Ui.mix(side.theme.background, group, sub ? 0.14 : 0.22);
+            sepLabel.setStyle("-fx-text-fill: " + (deep ? Ui.mix(group, side.theme.foreground, 0.35) : group) + "; -fx-background-color: " + pill + "; -fx-background-radius: 9; -fx-padding: "
+                    + (deep ? "1 4 1 2;" : "1 8 1 8;") + (sub ? " -fx-font-size: 11;" : " -fx-font-size: 11.5; -fx-font-weight: bold;"));
+            var picture = t.folder == null ? null : ProjectIcon.at(t.folder);
+            headIcon.setImage(picture);
+            headIcon.setVisible(picture != null);
+            headIcon.setManaged(picture != null);
             arrow.setStyle("-fx-text-fill: " + group + (sub ? "; -fx-font-size: 10; -fx-min-width: 10;" : "; -fx-font-size: 12; -fx-min-width: 12;"));
             sepLine.setVisible(!sub);
             sepLine.setStyle("-fx-background-color: " + (own != null ? group : "rgba(128,128,128,0.35)")
@@ -330,10 +343,15 @@ public final class TabCell extends ListCell<TerminalTab> {
         for (var i = 0; i < getIndex() && i < getListView().getItems().size(); i++) if (!getListView().getItems().get(i).separator) n++;
         number.setText(String.valueOf(n));
         number.setStyle(badge(number.getText()));
-        var icon = ProjectIcon.of(t.where());
-        project.setImage(icon);
-        project.setVisible(icon != null);
-        project.setManaged(icon != null);
+        var icon = ProjectIcon.find(TabsWindow.place(t));
+        project.setImage(icon.image());
+        project.setVisible(icon.image() != null);
+        var initial = icon.image() == null && icon.name() != null && !icon.name().isBlank();
+        letter.setVisible(initial);
+        if (initial) {
+            letter.setText(icon.name().substring(0, icon.name().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT));
+            letter.setStyle("-fx-background-color: " + icon.colour() + "; -fx-background-radius: 5; -fx-text-fill: #ffffff; -fx-font-size: 12; -fx-font-weight: bold;");
+        }
         // the name follows the tab's title by itself: a title a program rewrites ten times a second changes this one
         // label and nothing else, with no redraw of the list
         name.textProperty().unbind();
@@ -391,6 +409,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         if (textBox != null) textBox.setOpacity(dull);
         // the number stays bright on a sleeping tab: it is what gets read and typed
         project.setOpacity(dull);
+        letter.setOpacity(dull);
     }
 
     /** On the active tab the text is white or black, whichever stands out more from its fill, and the folder and
@@ -485,6 +504,8 @@ public final class TabCell extends ListCell<TerminalTab> {
     ContextMenu openMenu;
     final Label sepLabel = new Label(), arrow = new Label(), zz = new Label();
     final Region sepLine = new Region();
+    /** The icon of the workspace, org or project a label stands for. */
+    final javafx.scene.image.ImageView headIcon = new javafx.scene.image.ImageView();
     final Tooltip sepTip = new Tooltip();
     final HBox sepRow;
 

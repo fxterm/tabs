@@ -30,28 +30,18 @@ final class SwitcherRows {
     private static List<SwitcherRow> window(TabsWindow w, boolean live, List<String> tokens, Map<TerminalTab, Integer> numbers) {
         var rows = new ArrayList<SwitcherRow>();
         // a heading is written only when a tab under it is
-        SwitcherRow group = null, sub = null;
-        String groupName = "", subName = "";
+        var written = new HashSet<TerminalTab>();
         for (var t : w.tabs) {
-            if (t.separator) {
-                var head = new SwitcherRow(t.sub ? Kind.SUBGROUP : Kind.GROUP, t.shown(), w.colourOf(t), null, 0);
-                if (t.sub) {
-                    head.depth = group == null && groupName.isEmpty() ? 0 : 1;
-                    sub = head;
-                    subName = t.shown();
-                } else {
-                    group = head;
-                    groupName = t.shown();
-                    sub = null;
-                    subName = "";
+            if (t.separator) continue;
+            var over = w.heads(t).reversed();
+            if (t.live() == live && numbers.containsKey(t) && matches(tokens, numbers.get(t), t, over.stream().map(TerminalTab::shown).collect(Collectors.joining(" ")), w)) {
+                for (var h : over) if (written.add(h)) {
+                    var head = new SwitcherRow(h.level > 0 ? Kind.SUBGROUP : Kind.GROUP, h.shown(), w.colourOf(h), null, 0);
+                    head.depth = over.indexOf(h);
+                    rows.add(head);
                 }
-            } else if (t.live() == live && numbers.containsKey(t) && matches(tokens, numbers.get(t), t, groupName + " " + subName, w)) {
-                if (group != null) rows.add(group);
-                if (sub != null) rows.add(sub);
-                group = null;
-                sub = null;
                 var row = new SwitcherRow(Kind.TAB, TabCell.plain(t.shown()), w.colourOf(t), t, numbers.get(t));
-                row.depth = w.heads(t).size();
+                row.depth = over.size();
                 rows.add(row);
             }
         }

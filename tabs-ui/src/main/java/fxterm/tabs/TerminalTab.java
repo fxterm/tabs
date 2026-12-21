@@ -35,8 +35,17 @@ public final class TerminalTab {
     Runnable wake = () -> { };
     /** A separator row: a label that groups the tabs under it; it runs nothing and cannot be selected. */
     boolean separator;
-    /** A separator that heads a sub-group, inside the group above it. */
-    boolean sub;
+    /** How deep a separator's group sits: 0 for a group, 1 for a sub-group inside the group above it, and so on. */
+    int level;
+    /** The folder a separator stands for, when a grouping by folder made it (null for a label of the user's own). */
+    String folder;
+    /** For a tab whose own folder says nothing (a claude started in the home folder): the folder the user said it belongs to. */
+    String place;
+    /** Where it was working when it was last put in its group (null: not yet known), until when a launch may still be on its
+     *  way to its real folder, and whether the user placed it by hand (then nothing moves it by itself). */
+    volatile String placedAt;
+    volatile long settleUntil;
+    boolean byHand;
     /** A separator's group folded away, as a tree node: its tabs are not shown, and it still moves as one. */
     boolean collapsed;
     /** A separator whose group hides its hibernated tabs (the live ones, and the shown one, stay in sight). */
@@ -136,7 +145,8 @@ public final class TerminalTab {
     static TerminalTab restored(Options o, TabbyTheme theme, SavedTab s) {
         if (s.separator) {
             var sep = separator(o, theme, s.customTitle != null ? s.customTitle : s.title);
-            sep.sub = s.sub;
+            sep.level = s.level > 0 ? s.level : s.sub ? 1 : 0;
+            sep.folder = s.folder;
             sep.collapsed = s.collapsed;
             sep.hideAsleep = s.hideAsleep;
             sep.color.set(s.color);
@@ -146,6 +156,7 @@ public final class TerminalTab {
         var t = new TerminalTab(o, theme, s.command(), s.cwd);
         t.custom.set(s.customTitle);
         t.pinned = s.pinned;
+        t.place = s.place;
         t.color.set(s.color);
         t.sleep(s);
         t.wasSelected = restoredSelected;
@@ -162,6 +173,7 @@ public final class TerminalTab {
     SavedTab decorate(SavedTab s) {
         s.customTitle = custom.get();
         s.pinned = pinned;
+        s.place = place;
         s.color = color.get();
         var text = screenText();
         if (text != null) s.screen = text;
@@ -242,7 +254,9 @@ public final class TerminalTab {
             s.separator = true;
             s.title = shown();
             s.customTitle = shown();
-            s.sub = sub;
+            s.sub = level > 0;
+            s.level = level;
+            s.folder = folder;
             s.collapsed = collapsed;
             s.hideAsleep = hideAsleep;
             s.color = color.get();

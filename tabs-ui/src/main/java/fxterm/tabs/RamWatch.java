@@ -52,6 +52,9 @@ public final class RamWatch {
                 t.liveCwd = cwd;
                 any = true;
             }
+            var now = t.where();
+            if (t.placedAt != null && !t.separator && !now.equals(t.placedAt)) Platform.runLater(() -> this.moved.accept(t));
+            t.placedAt = now;
         }
         var self = Mem.workingSet(ProcessHandle.current().pid());
         var gpu = GfxView.used();
@@ -64,4 +67,6 @@ public final class RamWatch {
     }
 
     volatile long selfBytes, gpuBytes;
+    /** Told on the FX thread when a tab works in another folder than where it was put in its group. */
+    Consumer<TerminalTab> moved = t -> { };
 }

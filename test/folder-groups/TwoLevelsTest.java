@@ -14,7 +14,7 @@ public class TwoLevelsTest {
     }
 
     static final Map<String, String> SPACES = Map.of("C:\\code", "code", "G:\\docs", "docs", "C:\\code\\org2\\notes", "notes");
-    static final Map<String, String> PROJECTS = Map.of("C:\\code\\org1", "Org One", "C:\\code\\org1\\beta", "Beta");
+    static final Map<String, String> PROJECTS = Map.of("C:\\code\\org1", "Org One", "C:\\code\\org1\\beta", "Beta", "C:\\code\\org1\\beta\\mods\\inner", "Inner");
 
     static final TwoLevels.Reader READER = new TwoLevels.Reader() {
         public String workspace(Path f) { return SPACES.get(f.toString()); }

@@ -13,8 +13,13 @@ public final class SavedTab {
     public String claudeHome;
     /** A separator: no program, just a label (title) that groups the tabs under it. */
     public boolean separator;
-    /** A separator that heads a sub-group. A Tabs from before reads it as a group of its own. */
+    /** A separator that heads a sub-group (any level below the top). A Tabs from before levels reads only this. */
     public boolean sub;
+    /** How deep the separator's group sits, 0 at the top; and the folder it stands for (null for a label of the user's own). */
+    public int level;
+    public String folder;
+    /** The folder the user said the tab belongs to, when its own says nothing. */
+    public String place;
     /** Never hibernated automatically. */
     public boolean pinned;
     /** A separator whose group was folded away. */

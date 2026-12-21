@@ -116,6 +116,8 @@ public class TwoLevelWindowTest {
     }
 
     static void scenario() throws Exception {
+        // the list as it was typed, not placed by folder: this suite is about sorting it afterwards
+        ctl("{\"cmd\":\"setting\",\"name\":\"placeByFolder\",\"value\":false}");
         var own = rows();
         tab("a1", "code/org1/alpha");
         tab("o1", "code/org1");

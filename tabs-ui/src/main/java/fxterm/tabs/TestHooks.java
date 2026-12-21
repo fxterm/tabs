@@ -182,7 +182,7 @@ public final class TestHooks {
         // pictures: the window with the compose box open, and a tab's menu
         if (o.testLook != null) Thread.ofPlatform().daemon().start(() -> {
             Bench.sleep(1000);
-            Platform.runLater(app::wakeAll);
+            Platform.runLater(() -> wakeAll(app));
             Bench.sleep(4500);
             Platform.runLater(() -> {
                 app.toggleCompose();
@@ -225,7 +225,7 @@ public final class TestHooks {
                     + a.windows.stream().map(w -> w.tabs.stream().map(TerminalTab::where).toList()).toList());
             Bench.sleep(1500);
             Platform.runLater(() -> {
-                app.wakeAll();
+                wakeAll(app);
                 var second = app.tabs.get(1);
                 var pid = second.connector.process.pid();
                 a.newWindow(second, 300, 300, app);
@@ -250,7 +250,7 @@ public final class TestHooks {
         // resumes it
         if (o.testHistory != null) Thread.ofPlatform().daemon().start(() -> {
             Bench.sleep(1500);
-            Platform.runLater(app::wakeAll);
+            Platform.runLater(() -> wakeAll(app));
             Bench.sleep(2500);
             Platform.runLater(() -> app.tabs.getFirst().widget.getTerminalPanel().pasteText("echo HISTORY-MARKER-" + "ONE\r"));
             Bench.sleep(1500);
@@ -374,7 +374,7 @@ public final class TestHooks {
                     .map(t -> (t.live() ? "live " : "asleep ") + t.where() + (t.sleeping != null && t.sleeping.screen != null ? " [text]" : ""))
                     .toList());
             Bench.sleep(1500);
-            Platform.runLater(() -> { app.wakeAll(); System.err.println("test-menu: restore all"); });
+            Platform.runLater(() -> { wakeAll(app); System.err.println("test-menu: restore all"); });
             Bench.sleep(3000);
             Platform.runLater(() -> { app.hibernate(app.tabs.get(1)); System.err.println("test-menu: hibernate tab 2"); });
             Bench.sleep(3000);
@@ -396,11 +396,11 @@ public final class TestHooks {
                 Event.fireEvent(scene.getFocusOwner() != null ? scene.getFocusOwner() : scene.getRoot(),
                         new KeyEvent(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, "", KeyCode.DIGIT2, false, true, false, false));
                 System.err.println("test-wakeall: after Ctrl+2 tab " + (app.tabs.indexOf(app.selected()) + 1));
-                app.wakeAll();
+                wakeAll(app);
             });
             Bench.sleep(2500);
             Platform.runLater(() -> System.err.println("test-wakeall: live " + app.tabs.stream().filter(TerminalTab::live).count()
-                    + " of " + app.tabs.size() + ", button enabled " + !app.sidebar.toolbar.restoreAll.isDisabled() + ", focus on "
+                    + " of " + app.tabs.size() + ", button enabled " + !app.sidebar.toolbar.sessions.isDisabled() + ", focus on "
                     + (scene.getFocusOwner() == null ? "nothing" : scene.getFocusOwner().getClass().getSimpleName())));
         });
         // a restored tab: shown asleep, Enter wakes it, its shell starts in the saved folder, a cd is noticed
@@ -437,6 +437,18 @@ public final class TestHooks {
         });
         if (o.snapshot != null) Snapshot.later(scene, o.snapshot, o.snapshotWait);
         if (o.quitAfter > 0) Thread.ofPlatform().daemon().start(() -> { Bench.sleep(o.quitAfter); Platform.runLater(app.app::quit); });
+    }
+
+    /** What the toolbar's sun used to do, for the test hooks: starts every sleeping tab, the shown one stays shown. */
+    static void wakeAll(TabsWindow w) {
+        for (var t : List.copyOf(w.tabs)) if (t.sleeping != null) w.start(t);
+        var shown = w.selected();
+        if (shown != null) {
+            w.content.getChildren().setAll(shown.host);
+            w.paint();
+        }
+        w.refresh();
+        w.focusSoon();
     }
 
     static void typeText(javafx.scene.Node n, String s) {

@@ -63,6 +63,8 @@ public class SessionsTest {
         System.setProperty("user.home", home.toString());
         try {
             attempt("runlog", SessionsTest::runLog);
+            attempt("last session", SessionsTest::lastSession);
+            attempt("stale", SessionsTest::stale);
         } finally {
             if (app != null) app.destroyForcibly();
             try (var s = Files.walk(home)) { s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); } catch (IOException ignored) { }
@@ -103,5 +105,87 @@ public class SessionsTest {
         }
         killTabs();
         check(Files.list(runs()).anyMatch(p -> p.toString().endsWith(".json")), "the file is still there after the kill");
+    }
+
+    static JsonNode lastRows() throws IOException {
+        return ctl("{\"cmd\":\"last-session\"}").path("tabs");
+    }
+
+    static JsonNode row(String name) throws IOException {
+        for (var r : lastRows()) if (r.path("name").asText().equals(name)) return r;
+        return Control.JSON.missingNode();
+    }
+
+    static String selectedId() throws IOException {
+        for (var t : tabs()) if (t.path("selected").asBoolean()) return t.path("id").asText();
+        return "";
+    }
+
+    /** A second Tabs reads the first one's run file: its tabs, newest first, badges, restore one by one without leaving the shown tab. */
+    static void lastSession() throws Exception {
+        startTabs("false");
+        var runs = ctl("{\"cmd\":\"runs\"}").path("runs");
+        check(runs.size() >= 1 && !runs.get(runs.size() - 1).path("own").asBoolean(), "ctl runs lists the killed run, not own: " + runs.size() + " run(s)");
+        var rows = lastRows();
+        check(rows.size() >= 3, "ctl last-session offers the killed run's tabs: " + rows.size());
+        var times = new ArrayList<Long>();
+        rows.forEach(r -> times.add(r.path("lastActive").asLong()));
+        check(times.equals(times.stream().sorted(Comparator.reverseOrder()).toList()), "sorted by last active, newest first");
+        check(row("alpha").path("state").asText().equals("not open") && row("beta").path("state").asText().equals("not open"), "alpha and beta are 'not open' in the new Tabs");
+        var shown = selectedId();
+        var before = tabs().size();
+        int at = -1;
+        for (var r : rows) if (r.path("name").asText().equals("alpha")) at = r.path("index").asInt();
+        var done = ctl("{\"cmd\":\"restore\",\"index\":" + at + "}");
+        check(done.path("ok").asBoolean() && done.path("restored").asBoolean() && done.path("state").asText().equals("open"), "restore index=" + at + " opens alpha and it shows as open: " + done);
+        check(tabs().size() == before + 1, "one more tab");
+        check(selectedId().equals(shown), "the shown tab stayed shown");
+        check(row("alpha").path("state").asText().equals("open"), "last-session now says alpha is open");
+        var again = ctl("{\"cmd\":\"restore\",\"index\":" + at + "}");
+        check(again.path("ok").asBoolean() && !again.path("restored").asBoolean() && tabs().size() == before + 1, "restoring an open one does nothing");
+        // beta: opened, put to sleep, restored again where it stands
+        int bt = -1;
+        for (var r : lastRows()) if (r.path("name").asText().equals("beta")) bt = r.path("index").asInt();
+        var beta = ctl("{\"cmd\":\"restore\",\"index\":" + bt + "}").path("id").asText();
+        ctl("{\"cmd\":\"hibernate\",\"id\":\"" + beta + "\"}");
+        for (var i = 0; i < 100 && find(beta).path("live").asBoolean(); i++) Thread.sleep(200);
+        check(!find(beta).path("live").asBoolean() && row("beta").path("state").asText().equals("asleep here"), "beta put to sleep shows asleep here: " + row("beta") + " tab " + find(beta));
+        var n = tabs().size();
+        var woke = ctl("{\"cmd\":\"restore\",\"index\":" + bt + "}");
+        check(woke.path("restored").asBoolean() && find(beta).path("live").asBoolean() && tabs().size() == n && selectedId().equals(shown), "restore starts the asleep tab where it stands, no new tab, shown tab kept: " + woke);
+        var bad = ctl("{\"cmd\":\"restore\",\"session\":\"no-such-session\"}");
+        check(!bad.path("ok").asBoolean(), "an unknown session is an error");
+        killTabs();
+    }
+
+    static String saved(String title, long ageDays, boolean pinned, boolean selected) {
+        return "{\"title\":\"" + title + "\",\"customTitle\":\"" + title + "\",\"cwd\":\"" + home.toString().replace("\\", "\\\\") + "\",\"shell\":\"cmd.exe\",\"pinned\":" + pinned
+                + ",\"selected\":" + selected + ",\"savedAt\":" + (System.currentTimeMillis() - ageDays * 86_400_000L) + "}";
+    }
+
+    /** A hand-written state file: stale lists the old sleeping tabs, close-stale dry=true closes nothing, then closes all but the pinned. */
+    static void stale() throws Exception {
+        state = home.resolve("state2.json");
+        Files.writeString(state, "[" + String.join(",", saved("fresh", 1, false, true), saved("old30", 30, false, false),
+                saved("pinned40", 40, true, false), saved("old9", 9, false, false)) + "]");
+        startTabs("true");
+        var names = new ArrayList<String>();
+        tabs().forEach(t -> names.add(t.path("title").asText()));
+        check(names.containsAll(List.of("fresh", "old30", "pinned40", "old9")), "the state file's tabs are there asleep: " + names);
+        var stale = ctl("{\"cmd\":\"stale\",\"days\":7}").path("tabs");
+        var order = new ArrayList<String>();
+        stale.forEach(t -> order.add(t.path("title").asText()));
+        check(order.equals(List.of("pinned40", "old30", "old9")), "stale days=7: longest asleep first, pinned listed, fresh not: " + order);
+        var dry = ctl("{\"cmd\":\"close-stale\",\"days\":7,\"dry\":true}");
+        check(dry.path("closed").size() == 2 && dry.path("kept").asInt() == 1 && tabs().size() == names.size(), "dry run lists 2, keeps 1 (the pinned one), closes nothing: " + dry);
+        var real = ctl("{\"cmd\":\"close-stale\",\"days\":7}");
+        var left = new ArrayList<String>();
+        tabs().forEach(t -> left.add(t.path("title").asText()));
+        check(real.path("closed").size() == 2 && left.contains("pinned40") && left.contains("fresh") && !left.contains("old30") && !left.contains("old9"), "close-stale closes old30 and old9, pinned40 and fresh stay: " + left);
+        Thread.sleep(800);
+        var hist = Path.of(state + ".history", "history.jsonl");
+        var text = Files.exists(hist) ? Files.readString(hist) : "";
+        check(text.contains("old30") && text.contains("old9"), "closed tabs went into History");
+        check(ctl("{\"cmd\":\"close-stale\"}").path("ok").asBoolean() == false, "close-stale without days= is refused");
     }
 }

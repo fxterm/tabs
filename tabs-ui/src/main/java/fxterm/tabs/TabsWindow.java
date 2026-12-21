@@ -502,9 +502,18 @@ public final class TabsWindow {
 
     /** The History view in place of the terminal; choosing a tab, Esc, or the button again goes back. */
     void showHistory() {
+        showHistory(HistoryPane.Mode.ALL);
+    }
+
+    /** The sessions toolbar button: Last session, or back to the tab when that is already showing. */
+    void toggleSessions() {
+        if (historyShown() && historyPane.mode == HistoryPane.Mode.LAST) hideHistory(); else showHistory(HistoryPane.Mode.LAST);
+    }
+
+    void showHistory(HistoryPane.Mode mode) {
         if (historyPane == null) historyPane = new HistoryPane(this, app.history);
         content.getChildren().setAll(historyPane);
-        historyPane.open();
+        historyPane.open(mode);
     }
 
     void hideHistory() {
@@ -721,18 +730,6 @@ public final class TabsWindow {
         }
         if (!TabsApp.okToEnd(stage, which, "Closing ends them mid-reply (the conversation stays on disk and can be resumed).")) return;
         which.forEach(this::close);
-    }
-
-    /** "Restore all": starts every sleeping tab (claude sessions resume with their flags); the shown tab stays shown. */
-    void wakeAll() {
-        for (var t : List.copyOf(tabs)) if (t.sleeping != null) start(t);
-        var shown = selected();
-        if (shown != null) {
-            content.getChildren().setAll(shown.host);
-            paint();
-        }
-        refresh();
-        focusSoon();
     }
 
     /** The user asked a sleeping tab to restore. */

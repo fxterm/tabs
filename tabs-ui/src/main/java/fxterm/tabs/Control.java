@@ -54,6 +54,12 @@ public final class Control {
               hibernate id=   wake id=   close id=
               fold how=all|headings|none [window=0]  fold or unfold many groups; how=open|inside|focus id=<label> about one
               hibernate-many [id=<label>] [others=true]  the label's tabs (or every tab), or all others; busy and pinned ones stay
+              runs                                   the runs Tabs kept, newest first: run (file), started, lastSeen, tabs, own. A read
+              last-session [run=<file>]              the tabs alive in the last run (or that run), last active first, each with state open / asleep here / not open
+              restore session=<claude id>|index=<n of last-session> [window=]
+                                                     opens or wakes that session in the background; the shown tab stays shown
+              stale [days=7]                         the sleeping tabs asleep at least that long, longest first (pinned shown). A read
+              close-stale days=<n> [dry=true]        closes them (they stay in History); pinned ones stay, a window keeps one tab; dry=true only lists
               show [window=]                         bring a window forward (what a bare `fxterm-tabs` launch does)
               window-new                             a new window with a fresh tab
               shot file=<png> [window=0]             a picture of a window
@@ -294,6 +300,7 @@ public final class Control {
                 out.put("id", t.id);
             }
             case "show" -> front(window(app, r));
+            case "runs", "last-session", "restore", "stale", "close-stale" -> SessionCtl.run(app, r, out);
             case "whoami" -> {
                 var t = caller(app, r);
                 out.put("id", t.id).put("window", app.windows.indexOf(t.owner)).put("title", t.shown()).put("folder", t.where());

@@ -28,6 +28,14 @@ public final class HistoryPane extends VBox {
     final Map<String, String> textCache = new HashMap<>();
     List<History.Entry> all = List.of();
     long searchGeneration;
+    enum Mode { LAST, ASLEEP, ALL }
+    Mode mode = Mode.ALL;
+    final HistoryMarks marks = new HistoryMarks();
+    final LastSessionView last;
+    final AsleepView asleep;
+    final HBox modes = new HBox(8);
+    final Map<Mode, Button> modeButtons = new EnumMap<>(Mode.class);
+    List<javafx.scene.Node> allParts = List.of();
 
     HistoryPane(TabsWindow win, History history) {
         this.win = win;
@@ -54,10 +62,10 @@ public final class HistoryPane extends VBox {
         clear = Footer.button("Clear history", "#8a3a3a", "Delete saved history (asks first)", this::clear);
         var back = Footer.button("Back  Esc", "#4a4a4a", "Back to the tab", win::hideHistory);
         count.setStyle(fg + " -fx-opacity: 0.7; -fx-font-size: 11.5;");
-        var top = new HBox(8, heading, search, range, dates, kind, clear, back);
+        var top = new HBox(8, search, range, dates, kind, clear, back);
         top.setAlignment(Pos.CENTER_LEFT);
 
-        results.setCellFactory(v -> new EntryCell(theme));
+        results.setCellFactory(v -> new EntryCell(theme, marks));
         results.setStyle("-fx-background-color: " + Ui.shade(theme.background, -10) + "; -fx-control-inner-background: "
                 + Ui.shade(theme.background, -10) + ";");
         results.setPrefWidth(420);
@@ -80,7 +88,28 @@ public final class HistoryPane extends VBox {
         var split = new SplitPane(results, right);
         split.setDividerPositions(0.38);
         VBox.setVgrow(split, Priority.ALWAYS);
-        getChildren().addAll(top, split);
+        var second = new HBox(8, new Label("Show"), marks.filter, new Label("Sort"), marks.sort, marks.every);
+        second.setAlignment(Pos.CENTER_LEFT);
+        for (var l : second.getChildren()) if (l instanceof Label x) x.setStyle(fg + " -fx-opacity: 0.7; -fx-font-size: 11.5;");
+        marks.every.setStyle(fg + " -fx-font-size: 11.5;");
+        allParts = List.of(top, second, split);
+        last = new LastSessionView(win);
+        asleep = new AsleepView(win);
+        for (var m : Mode.values()) modeButtons.put(m, Footer.button(
+                switch (m) { case LAST -> "F6  Last session"; case ASLEEP -> "F7  Asleep now"; case ALL -> "F8  All history"; },
+                "#4a4a4a",
+                switch (m) {
+                    case LAST -> "The tabs alive the last time Tabs ran, to restore one by one";
+                    case ASLEEP -> "Every sleeping tab, longest asleep first: close the ones nobody opens";
+                    case ALL -> "Every saved session";
+                }, () -> open(m)));
+        modes.setAlignment(Pos.CENTER_LEFT);
+        modes.getChildren().add(heading);
+        modes.getChildren().addAll(modeButtons.values());
+        marks.filter.valueProperty().addListener((ov, was, now) -> refilterSoon());
+        marks.sort.valueProperty().addListener((ov, was, now) -> refilterSoon());
+        marks.every.selectedProperty().addListener((ov, was, now) -> refilterSoon());
+        arrange();
 
         search.textProperty().addListener((ov, was, now) -> refilterSoon());
         range.valueProperty().addListener((ov, was, now) -> refilterSoon());
@@ -88,7 +117,12 @@ public final class HistoryPane extends VBox {
         from.valueProperty().addListener((ov, was, now) -> refilterSoon());
         to.valueProperty().addListener((ov, was, now) -> refilterSoon());
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ESCAPE) { win.hideHistory(); e.consume(); }
+            var picked = e.isControlDown() || e.isAltDown() || e.isShiftDown() ? null : switch (e.getCode()) {
+                case F6 -> Mode.LAST; case F7 -> Mode.ASLEEP; case F8 -> Mode.ALL; default -> null;
+            };
+            if (picked != null) { open(picked); e.consume(); }
+            else if (e.getCode() == KeyCode.ESCAPE) { win.hideHistory(); e.consume(); }
+            else if (mode != Mode.ALL) { if (view().key(e)) e.consume(); }
             else if (e.getCode() == KeyCode.ENTER && !(e.getTarget() instanceof TextArea)) { resume(); e.consume(); }
             else if (e.getCode() == KeyCode.DOWN && e.getTarget() == search) { results.requestFocus(); results.getSelectionModel().selectFirst(); e.consume(); }
         });
@@ -96,10 +130,38 @@ public final class HistoryPane extends VBox {
 
     /** Reads the history again (it grows while the app runs) and puts the cursor in the search box. */
     void open() {
-        textCache.clear();
-        all = history.load();
-        refilterSoon();
-        Platform.runLater(search::requestFocus);
+        open(Mode.ALL);
+    }
+
+    SessionsView view() {
+        return mode == Mode.LAST ? last : asleep;
+    }
+
+    /** One of the three views: Last session, Asleep now, All history. */
+    void open(Mode m) {
+        mode = m;
+        arrange();
+        if (m == Mode.ALL) {
+            textCache.clear();
+            marks.load(win.app, this::refilterSoon);
+            Thread.ofPlatform().daemon().start(() -> {
+                var loaded = history.load();
+                Platform.runLater(() -> { all = loaded; refilterSoon(); });
+            });
+            Platform.runLater(search::requestFocus);
+        } else {
+            view().open();
+        }
+    }
+
+    /** The mode bar, and what the chosen mode shows under it. */
+    void arrange() {
+        for (var e : modeButtons.entrySet()) e.getValue().setStyle(e.getKey() == mode
+                ? "-fx-text-fill: " + win.theme.colors.get(11) + "; -fx-font-weight: bold; -fx-border-color: " + win.theme.colors.get(11) + ";" : "");
+        var body = mode == Mode.ALL ? allParts : List.<javafx.scene.Node>of(view());
+        getChildren().setAll(modes);
+        getChildren().addAll(body);
+        if (mode != Mode.ALL) VBox.setVgrow(view(), Priority.ALWAYS);
     }
 
     History.Entry chosen() {
@@ -117,9 +179,12 @@ public final class HistoryPane extends VBox {
         var cutoffFrom = rangeStart();
         var cutoffTo = rangeEnd();
         var which = kind.getValue();
+        marks.index = SessionIndex.of(win.app);
+        var choice = marks.choice();
         var source = all;
         Thread.ofPlatform().daemon().start(() -> {
-            var found = source.stream()
+            var bytes = history.bytes();
+            var found = marks.apply(source, choice).stream()
                     .filter(e -> e.at >= cutoffFrom && e.at < cutoffTo)
                     .filter(e -> "Claude".equals(which) ? e.claude() : !"Shells".equals(which) || !e.claude())
                     .filter(e -> query.isEmpty() || matches(e, query))
@@ -127,8 +192,8 @@ public final class HistoryPane extends VBox {
             Platform.runLater(() -> {
                 if (generation != searchGeneration) return;
                 results.getItems().setAll(found);
-                count.setText(found.size() + " of " + source.size() + " saved sessions   ·   " + Mem.mb(history.bytes()) + " on disk");
-                clear.setText("Clear history (" + Mem.mb(history.bytes()) + ")");
+                count.setText(found.size() + " of " + source.size() + " saved sessions   ·   " + Mem.mb(bytes) + " on disk");
+                clear.setText("Clear history (" + Mem.mb(bytes) + ")");
                 if (!found.isEmpty()) results.getSelectionModel().selectFirst();
                 else preview.clear();
             });
@@ -196,14 +261,22 @@ public final class HistoryPane extends VBox {
         });
     }
 
-    /** One entry: when, its name, its folder, claude or shell. */
+    /** One entry: its name and, on the same line, a badge (open, asleep here, or none) and a dot when it was alive in the
+     *  last run; under it when, claude or shell, and its folder. */
     static final class EntryCell extends ListCell<History.Entry> {
-        final Label name = new Label(), sub = new Label();
-        final VBox box = new VBox(1, name, sub);
+        final HistoryMarks marks;
+        final Label name = new Label(), sub = new Label(), badge = new Label();
+        final Region gap = new Region();
+        final HBox line = new HBox(6, name, gap, badge);
+        final VBox box = new VBox(1, line, sub);
 
-        EntryCell(TabbyTheme theme) {
+        EntryCell(TabbyTheme theme, HistoryMarks marks) {
+            this.marks = marks;
             name.setStyle("-fx-text-fill: " + theme.foreground + "; -fx-font-size: 13.5; -fx-font-weight: bold;");
             sub.setStyle("-fx-text-fill: " + theme.foreground + "; -fx-opacity: 0.6; -fx-font-size: 11;");
+            name.setMinWidth(0);
+            HBox.setHgrow(gap, Priority.ALWAYS);
+            line.setAlignment(Pos.CENTER_LEFT);
             setPrefWidth(0);
         }
 
@@ -216,6 +289,14 @@ public final class HistoryPane extends VBox {
                 return;
             }
             name.setText(e.shown());
+            var state = marks.state(e);
+            var last = marks.aliveLast(e);
+            var text = state == SessionIndex.State.NOT_OPEN ? (last ? "was alive" : "") : state.text;
+            badge.setVisible(!text.isEmpty());
+            badge.setManaged(!text.isEmpty());
+            badge.setText(text);
+            var colour = state == SessionIndex.State.OPEN ? "#2f7d4f" : state == SessionIndex.State.ASLEEP ? "#3b5d8f" : "#6b5a2a";
+            badge.setStyle("-fx-text-fill: #f2f2f2; -fx-font-size: 10.5; -fx-font-weight: bold; -fx-padding: 0 7 0 7; -fx-background-radius: 8; -fx-background-color: " + colour + ";");
             sub.setText(WHEN.format(Instant.ofEpochMilli(e.at)) + "  ·  " + (e.claude() ? "claude" : e.shell != null ? e.shell : "shell")
                     + "  ·  " + e.event + "  ·  " + e.lines + " lines  ·  " + (e.cwd == null ? "" : e.cwd));
             setGraphic(box);

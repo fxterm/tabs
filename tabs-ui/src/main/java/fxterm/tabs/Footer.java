@@ -11,7 +11,7 @@ import javafx.scene.paint.Color;
 /** The status line. Left: all tabs' RAM together, then Tabs' own (two quiet chips with a coloured dot), the update
  *  status, then the shown tab's folder (click copies it). Right: the reading controls while a selection is being read
  *  aloud, the magnification, then the actions as flat buttons with their keys, so nothing has to be remembered.
- *  History and Restore all live in the toolbar above the tab list. */
+ *  History and Sessions live in the toolbar above the tab list. */
 public final class Footer extends HBox {
 
     /** The theme the buttons take their quiet colours from (one theme for the whole process). */

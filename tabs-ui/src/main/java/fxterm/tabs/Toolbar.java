@@ -6,7 +6,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import littlejlib.vertbar.VertBar;
 
-/** The row above the tab list: History, the window's colour, the window's name, Restore all (the sun) and Settings
+/** The row above the tab list: History, the window's colour, the window's name, Sessions (the stack of layers) and Settings
  *  (the gear). Flat icons; the colour comes in when the mouse is over one. Beside them the window's name, in the
  *  window's colour, and a wash of that colour behind everything around the terminal (see TabsWindow.wash; without the
  *  title bar, a line along the top of this row), so a window can be told from another. */
@@ -16,7 +16,7 @@ final class Toolbar extends HBox {
 
     final TabsWindow win;
     final TabbyTheme theme;
-    final Button history, colour, rename, restoreAll, settings;
+    final Button history, colour, rename, sessions, settings;
     final javafx.scene.layout.Region colourIcon;
     final Label name = new Label();
     final VertBar bar;
@@ -29,7 +29,7 @@ final class Toolbar extends HBox {
         var bright = theme.foreground;
         history = Icons.button(Icons.HISTORY, ICON, dim, theme.colors.get(4), Os.keys("History: every saved session (Ctrl+Shift+H)"), win::toggleHistory);
         rename = Icons.button(Icons.EDIT, ICON, dim, bright, "Name this window", () -> WindowMenus.rename(win));
-        restoreAll = Icons.button(Icons.SUN, ICON, dim, "#f2c94c", "Restore all: wake every sleeping tab in this window", win::wakeAll);
+        sessions = Icons.button(Icons.LAYERS, ICON, dim, theme.colors.get(11), "Sessions: the tabs alive the last time Tabs ran, and the sleeping ones (F6, F7)", win::toggleSessions);
         settings = Icons.button(Icons.GEAR, ICON, dim, bright, "Settings", () -> { });
         settings.setOnAction(e -> WindowMenus.settings(win, settings));
         // the colour button is painted in this window's own colour, so it shows which one this is
@@ -46,7 +46,7 @@ final class Toolbar extends HBox {
         HBox.setHgrow(name, Priority.ALWAYS);
         setAlignment(Pos.CENTER_LEFT);
         setSpacing(1);
-        getChildren().addAll(history, colour, rename, restoreAll, settings, name);
+        getChildren().addAll(history, colour, rename, sessions, settings, name);
         look();
     }
 
@@ -68,11 +68,10 @@ final class Toolbar extends HBox {
         bar.setStyle(back + " -vertbar-fg: " + theme.foreground + ";");
     }
 
-    /** Restore all is for this window's sleeping tabs: dimmed when there are none. */
+    /** The sessions button says how many tabs of this window sleep. */
     void update(List<TerminalTab> tabs) {
-        var real = tabs.stream().filter(t -> !t.separator).toList();
-        var asleep = real.stream().filter(t -> !t.live()).count();
-        restoreAll.setDisable(asleep == 0);
-        restoreAll.getTooltip().setText(asleep == 0 ? "Restore all: every tab in this window is awake" : "Restore all: wake the " + asleep + " sleeping tab" + (asleep == 1 ? "" : "s") + " in this window");
+        var asleep = tabs.stream().filter(t -> !t.separator && !t.live()).count();
+        sessions.getTooltip().setText("Sessions: the tabs alive the last time Tabs ran, to restore one by one (F6), and the sleeping ones to close (F7)"
+                + (asleep == 0 ? "" : ". " + asleep + " sleeping here"));
     }
 }

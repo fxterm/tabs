@@ -171,11 +171,15 @@ public final class TerminalTab {
 
     /** Adds what the user chose for this tab (name, colour) to its saved form. */
     SavedTab decorate(SavedTab s) {
+        return decorate(s, true);
+    }
+
+    SavedTab decorate(SavedTab s, boolean withText) {
         s.customTitle = custom.get();
         s.pinned = pinned;
         s.place = place;
         s.color = color.get();
-        var text = screenText();
+        var text = withText ? screenText() : null;
         if (text != null) s.screen = text;
         return s;
     }
@@ -280,8 +284,13 @@ public final class TerminalTab {
     /** Its saved form at the moment it closes, for history: no WMI call (that takes a second), so a live claude's flags
      *  come from what RamWatch noted when that claude started. */
     SavedTab quickSave() {
+        return quickSave(true);
+    }
+
+    /** Without the text (RunLog, once a minute): a sleeping tab answers its saved form as it is. */
+    SavedTab quickSave(boolean withText) {
         if (separator) return null;
-        if (sleeping != null) return decorate(sleeping);
+        if (sleeping != null) return decorate(sleeping, withText);
         if (connector == null) return null;
         var probe = ClaudeProbe.of(connector.process.pid());
         SavedTab s;
@@ -296,7 +305,7 @@ public final class TerminalTab {
             s.cwd = connector.promptCwd != null ? connector.promptCwd : cwd;
             s.shell = SavedTab.shellOf(argv);
         }
-        return decorate(s);
+        return decorate(s, withText);
     }
 
     /** A sleeping tab's saved text, and its style without the font size, so a size change can reach it. */

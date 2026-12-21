@@ -26,31 +26,42 @@ Give a tab a colour from its menu (right-click, Colour) and the colour shows as 
 
 Drag a tab to reorder it (or press Ctrl+Shift+PgUp / PgDn). A new tab opens just after the current one.
 
-### Grouping by folder
+### Groups inside groups: workspace, org, project
 
-The **▤ folders** button under the list (beside "+" and "⎯ label") sorts every tab into a group by its folder path, with one label per folder. Choose **By parent folder** (`C:\code\org\repo` goes under `org`) or **By the tab's own folder** (the same tab goes under `repo`). The groups follow the order of their first tab, and the tabs keep their order inside a group. Two folders with the same name are told apart by their parent (`org\repo`), then by the whole path. A tab on another machine, or with no usable folder, goes under **(no folder)**. Nothing is started, stopped or moved to another window, and the tab you are looking at stays shown.
+Labels can sit inside each other: a group, a sub-group in it, another in that, as deep as needed. Three levels cover most work: the **workspace** (the nearest folder that holds a `wsinfo.json`), the **org** (the first folder below it) and the **project** (the second), so a tab in `C:\code\org\repo` stands under `code`, `org`, `repo`. A project nested deeper (a folder with its own `prp/proj.json`) is one level more. The workspace and org headings are always there; a project gets a heading only when its org holds tabs of more than one place, so the list does not fill with headings that say nothing. Headings carry the icon of the workspace, org or project where it has one; a tab whose project has no picture shows the project's first letter on a colour of its own.
 
-Labels already in the list are replaced at once, with no question; a label with the same name as a folder keeps its colour. The labels are ordinary ones, so folding, colour, Zz and moving a group to another window work as before. It groups once, when you click: a tab that later changes folder stays where it is until you use the button again.
+**A new tab goes to its place by itself.** The + button, `fxterm-tabs run` and `open`, `ctl new` and a session restored from History all put the tab in the group of its folder and make the headings that are missing. A launcher may start a tab in one folder and change to another in a script: for two minutes after the launch the tab follows. Outside every workspace nothing changes: the tab goes to the group of the tab it was launched from, else to the end.
 
-The same menu groups in two levels. **Org, then repo** works from the workspace, the nearest folder that holds a `wsinfo.json`: the first folder below it is the group and the second the sub-group (`code\org\repo` goes under `org`, then `repo`). **Workspace, then org** puts the workspace on top and the org inside it. A project's name in its `prp/proj.json` is used where there is one. A sub-group appears only where a group has tabs of more than one of them, and the tabs exactly at the upper folder come first. Outside every workspace the parent folder is the group and the tab's own folder the sub-group. From a script: `fxterm-tabs ctl group-by-folder levels=org|workspace`.
+**▤ organize**, under the list, has:
 
-A sub-group's label is small and indented. Folding a group folds its sub-groups, and each keeps its own fold; hiding hibernated tabs, colour and dragging work on both. To make one by hand, use "Insert sub-group above" in a tab's menu or `ctl separator sub=true`; a label's menu turns a group into a sub-group and back.
+- **Organize all tabs**: every tab goes under the headings of its folder. When a tab's folder does not tell what it is about (a claude started in your home folder), Tabs asks, with the likely places to choose from: the project its title names (`billing-7-refunds`), the group it is in now, or a folder you pick (F3); it remembers a place you chose. F2 organizes, Esc leaves everything as it is.
+- **Undo organizing**: the tabs, their order and the labels as they were before, however often you organized since.
+- **Close empty groups**: every label that holds no tab at any depth. When the last tab leaves a group, a row under the list asks whether to close the label; **When a group is left with no tab** changes that to closing it by itself, or keeping it.
+- **Move the shown tab to its folder's group** (also in every tab's menu, beside **Move to group**, which lists them all).
+- **A shell's tab follows its folder**: off at first; when on, a plain shell's tab moves along after a `cd`. A tab you dragged somewhere yourself stays there.
+- **Organize in one or two levels**: org then repo, workspace then org, by the parent folder, or by the tab's own folder.
 
-The box over the list filters it (Ctrl+Shift+F): type words from a name, folder or group, or a tab's number. Up and Down go through the matches, Enter stays on one, Esc leaves. What you type is a regular expression when it has a regex character and compiles (`^bbc`, `a1|a3`, `legal.*2026`), else words that must all be found. Folded groups are searched too.
+Nothing is started, stopped or moved to another window by any of this, and the tab you are looking at stays shown. A label you renamed is still found by its folder. In a label's menu, **Put it inside the group above** and **Take it one level out** change its level by hand, its inner groups along; a tab's menu inserts labels.
 
-Lines join the rows of a group and its sub-groups, in the list and in the Ctrl+Tab popup. To focus, a label's menu has **Fold more** (open only this one and fold all others, fold its sub-groups, open everything in it) and **Hibernate** (this group's tabs, or all tabs outside it). The ▤ folders menu has **Fold** (collapse all, headings only, expand all) and **Hibernate** (all tabs, or all but the shown tab's group). Hibernating many asks first, and leaves awake pinned tabs, a claude in the middle of a reply and a shell with a program running. From a script: `ctl fold how=all|headings|none|focus|inside|open [id=]` and `ctl hibernate-many [id=] [others=true]`.
+Folding a group folds what is in it, and each inner group keeps its own fold; hiding hibernated tabs, colour, dragging and closing work on every level. **Fold more** and **Hibernate**, in a label's menu, are about that group or everything outside it; the ▤ organize menu has the same for the whole list (collapse all, headings only, headings down to the projects, expand all). Hibernating many asks first, and leaves awake pinned tabs, a claude in the middle of a reply and a shell with a program running.
 
-**Undo grouping**, in the same menu, puts the tabs and labels back as they were before the first grouping, even after you grouped twice (by parent, then by own folder). A tab or label you closed since stays closed, and a tab you opened since goes at the end. From a script: `fxterm-tabs ctl group-by-folder [parent=true|false]` and `fxterm-tabs ctl undo-grouping`.
+The box over the list filters it (Ctrl+Shift+F): type words from a name, folder or group, or a tab's number. Up and Down go through the matches, Enter stays on one, Esc leaves. What you type is a regular expression when it has a regex character and compiles (`^api`, `a1|a3`), else words that must all be found. Folded groups are searched too.
 
-### Opening a tab inside a group
+### Opening and moving tabs from a script
 
-A launch from the command line can say where its tab goes: `fxterm-tabs run --group "<label>" <command...>`, `fxterm-tabs open --group "<label>" [dir]` and `fxterm-tabs ctl new group=<label>`. The new tab goes at the end of that group, so tabs launched one after another stay in launch order. A group that does not exist is made, as a label at the end of the window. Write `--group` right after `run` or `open` and before the command, so a command that itself starts with `--` still works.
+`fxterm-tabs run --dir <folder> <command...>`, `fxterm-tabs open <folder>` and `fxterm-tabs ctl new dir=<folder>` need nothing else: the tab lands in its folder's group. To say another group, name its label or its way down: `--group "code/org/repo"` after `run` or `open`, `group="code/org/repo"` for `ctl new`; labels that do not exist are made. The tab goes at the end of the group's own tabs, so tabs launched one after another stay in launch order. Write `--group` and `--dir` right after `run` or `open` and before the command, so a command that itself starts with `--` still works.
 
-Without `--group`, the tab goes into the group of the tab the launch came from. Every tab's programs have `FXTERM_TABS_TAB=<tab id>` in their environment, and every process below the tab inherits it (claude, its shell tool, proj, cmd, the launcher), so this works however many levels down, even when a process in between has already ended. A launch from a tab in no group, or with an id that no tab has any more (Tabs was restarted), opens at the end of the window as before.
+- `ctl tree`: the groups inside each other, with their folders and how many tabs they hold.
+- `ctl move id=<tab> group="code/org"`: a tab to the end of a group; a label's id takes its whole group along, inside that one.
+- `ctl place id=<tab> [dir=<folder>]`: a tab to the group of its folder, or of this one.
+- `ctl organize [dry=true]`: all of them; the answer names the tabs whose folder does not tell and what was assumed.
+- `ctl close-empty-groups [dry=true]`, `ctl close-group id=<label> [tabs=true]`, `ctl level id=<label> by=1|-1`, `ctl separator title= level=`.
+- `ctl fold how=all|headings|projects|none|focus|inside|open [id=]`, `ctl hibernate-many [id=] [others=true]`, `ctl undo-grouping`.
+- `ctl setting name=placeByFolder|followFolder|emptyGroups [value=]`.
 
-The window is the one of the starting tab when it is known; with `--group`, the window that already has a label of that name (the starting tab's window first). A folded group opens for the new tab, and a new tab is never hidden by a group's Zz.
+Without a group or a folder that tells, the tab goes into the group of the tab the launch came from. Every tab's programs have `FXTERM_TABS_TAB=<tab id>` in their environment, and every process below the tab inherits it (claude, its shell tool, a launcher), so this works however many levels down, even when a process in between has already ended.
 
-`fxterm-tabs ctl whoami`, run inside a tab, answers that tab's id, window index, group and sub-group (null when none) and folder.
+A group that is in another window is found there. A folded group opens for the new tab, and a new tab is never hidden by a group's Zz. `fxterm-tabs ctl whoami`, run inside a tab, answers that tab's id, window index, the way down to it (`path`) and its folder.
 
 Tabs listens on no TCP port. A second launch (`open`, `run`, or none at all, which only brings the window forward) and every `ctl` command reach the running window through one Unix-domain socket file, `~/fxterm/tabs/run/ctl.sock`, which only this Windows user's processes can open; a socket file left by a crashed Tabs has nobody listening, so the launch then opens a window of its own.
 

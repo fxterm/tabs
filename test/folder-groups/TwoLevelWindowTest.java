@@ -67,9 +67,13 @@ public class TwoLevelWindowTest {
         Files.writeString(f, text);
     }
 
+    /** More options for the Java of the Tabs under test. */
+    static List<String> jvm = List.of();
+
     static Process start(boolean restore, String... more) throws Exception {
-        var cmd = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Duser.home=" + home, "-cp", jar, "fxterm.tabs.Main",
-                "--offscreen", "true", "--state", state.toString(), "--serve", "true", "--restore", "" + restore));
+        var cmd = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-Duser.home=" + home));
+        cmd.addAll(jvm);
+        cmd.addAll(List.of("-cp", jar, "fxterm.tabs.Main", "--offscreen", "true", "--state", state.toString(), "--serve", "true", "--restore", "" + restore));
         cmd.addAll(List.of(more));
         var app = new ProcessBuilder(cmd).directory(home.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         for (var i = 0; i < 300 && !Control.alive(Control.socket(state.toString())); i++) Thread.sleep(200);

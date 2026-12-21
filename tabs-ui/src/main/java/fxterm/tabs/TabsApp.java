@@ -15,6 +15,7 @@ public final class TabsApp extends Application {
     TabbyTheme theme;
     SessionStore store;
     History history;
+    final AutoSave autoSave = new AutoSave(this);
     /** What was alive while this run lasted, written as it goes; null in a test run without its own state file. */
     RunLog runs;
     RamWatch ram;
@@ -100,7 +101,7 @@ public final class TabsApp extends Application {
         ram.moved = Placement::moved;
         ProjectIcon.changed = () -> windows.forEach(w -> { w.lastRows = null; w.refreshSoon(); });
         ram.start();
-        if (!options.offscreen || options.state != null) { runs = new RunLog(options, () -> windows); runs.start(); }
+        if (!options.offscreen || options.state != null) { runs = new RunLog(options, () -> windows); runs.start(); autoSave.start(); }
         reader.changed = () -> windows.forEach(w -> w.footer.reading(reader));
         // a test run (off-screen, or its own state file) does not go to the network unless asked to
         updates = new UpdateCheck(() -> windows.forEach(w -> w.footer.updateStatus(updates)));
@@ -305,6 +306,7 @@ public final class TabsApp extends Application {
             Platform.runLater(() -> {
                 if (!busy.isEmpty() && !Ui.confirm(owner, "Still working: " + String.join(", ", busy)
                         + ".\nClosing ends them mid-turn. They are saved and resume when their tab is opened again.")) return;
+                autoSave.close();
                 store.save(saved);
                 history.flush();
                 all.forEach(TerminalTab::close);

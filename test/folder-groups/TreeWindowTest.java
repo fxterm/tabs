@@ -40,18 +40,23 @@ public class TreeWindowTest {
         file("code/org1/prp/proj.json", "{\"name\":\"one\",\"longName\":\"first\"}");
         file("code/org1/beta/prp/proj.json", "{\"name\":\"bet\"}");
         file("code/org1/beta/mods/inner/prp/proj.json", "{\"name\":\"inn\"}");
-        var app = start(false, "--quit-after", "110000");
+        jvm = List.of("-Dfxterm.autosave.ms=1000");
+        var app = start(false);
         try {
             placing();
             groups();
             organizing();
             empty();
             var kept = tree();
-            check(app.waitFor(150, TimeUnit.SECONDS), "Tabs quit by itself and saved");
+            Thread.sleep(4000);
+            // killed, not quit: what is there then was saved while it ran
+            app.destroyForcibly();
+            app.waitFor();
+            Files.deleteIfExists(Control.socket(state.toString()));
             var saved = Files.readString(state);
             check(saved.contains("\"level\" : 2") && saved.contains("\"sub\" : true"), "the saved file holds the levels, and sub for an older Tabs");
             app = start(true);
-            is(kept, tree(), "after a restart the levels are as they were");
+            is(kept, tree(), "after a crash and a new start the tabs and levels are as they were");
         } catch (Exception e) {
             check(false, "stopped early: " + e);
             e.printStackTrace(System.out);

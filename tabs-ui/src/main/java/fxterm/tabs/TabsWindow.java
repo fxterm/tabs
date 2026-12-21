@@ -589,12 +589,11 @@ public final class TabsWindow {
         else content.getChildren().clear();
     }
 
-    /** A history entry opened again: a new tab, started at once (claude --resume with its flags, or its shell). */
+    /** A history entry opened again: a new tab in its folder's group, started at once (claude --resume with its flags and its
+     *  Claude Code folder, or its shell), and shown. */
     void resumeFromHistory(SavedTab s) {
-        var t = app.wire(new TerminalTab(options, theme, s.command(), s.cwd));
-        t.custom.set(s.customTitle);
-        if (s.claude()) t.lastClaude = s;
-        list.getSelectionModel().select(adopt(t));
+        var t = reopen(s);
+        list.getSelectionModel().select(t);
         show(t);
     }
 
@@ -875,7 +874,7 @@ public final class TabsWindow {
         var at = row + (after ? 1 : 0);
         // below a folded group's label means after the whole group, not into its hidden tabs
         if (after && row >= 0 && row < tabs.size() && tabs.get(row).separator && tabs.get(row).collapsed)
-            at = row + group(tabs.get(row)).size();
+            at = Placement.end(this, tabs.get(row));
         if (t.separator) {
             moveGroup(t, at);
             return;

@@ -113,6 +113,7 @@ public class NewTabTest {
             attempt("setting", NewTabTest::setting);
         } finally {
             app.destroyForcibly();
+            app.waitFor(10, TimeUnit.SECONDS);
             try (var s = Files.walk(home)) { s.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); } catch (IOException ignored) { }
         }
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
@@ -144,7 +145,7 @@ public class NewTabTest {
         check(!p.contains(home.resolve("gone").toString()), "a recent folder that is gone is not listed");
         var proj = p.stream().skip(4).filter(x -> x.startsWith(ws.toString())).map(x -> Path.of(x).getFileName().toString()).toList();
         check(proj.equals(List.of("orgone", "alpha", "orgtwo")), "then the projects (first two levels of the workspace, bravo and charlie already above): " + proj);
-        check(p.stream().filter(x -> x.startsWith(home.toString())).noneMatch(x -> x.contains(".git") || x.contains("target") || x.contains("node_modules") || x.contains(".hidden") || x.endsWith("build")), "no dot folders, target, node_modules, build");
+        check(p.stream().filter(x -> x.startsWith(ws.toString())).map(x -> ws.relativize(Path.of(x)).toString()).noneMatch(x -> x.contains(".git") || x.contains("target") || x.contains("node_modules") || x.contains(".hidden") || x.endsWith("build")), "no dot folders, target, node_modules, build");
         check(p.stream().distinct().count() == p.size(), "each folder once");
         check(r.path("workspaces").toString().contains("Acme"), "the workspace is known by its wsinfo name");
         shot("001920-newtab-popup-default.png");

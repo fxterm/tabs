@@ -23,6 +23,8 @@ public final class TerminalTab {
     final Options o;
     final TabbyTheme theme;
     List<String> argv;
+    /** Extra environment for the program of this tab (a woken claude of another CLAUDE_CONFIG_DIR). */
+    Map<String, String> env = Map.of();
     String cwd;
     JediTermFxWidget widget;
     PtyConnector connector;
@@ -189,7 +191,7 @@ public final class TerminalTab {
     void start() throws IOException {
         if (widget != null || separator) return;
         // the program first: when it cannot start, nothing of the tab has changed yet
-        var program = remote == null ? new PtyConnector(argv, cwd, 120, 30, id) : null;
+        var program = remote == null ? new PtyConnector(argv, cwd, 120, 30, id, env) : null;
         failure = null;
         widget = new JediTermFxWidget(120, 30, new Theme(theme, o));
         widget.getTerminalPanel().changes = version;
@@ -302,6 +304,7 @@ public final class TerminalTab {
         // waking starts what was saved (claude --resume ... in its folder, or the shell in its last folder), not whatever
         // the tab was first opened with: a plain shell in which claude had been typed would otherwise wake as a bare shell
         if (s.claude() || s.shell != null) argv = s.command();
+        env = s.env();
         if (s.cwd != null) cwd = s.cwd;
         title.set(s.title);
         asleep.set(true);
@@ -330,6 +333,7 @@ public final class TerminalTab {
             resumeLast = () -> {
                 lastClaude = last;
                 argv = last.command();
+                env = last.env();
                 cwd = last.cwd;
                 wake.run();
             };

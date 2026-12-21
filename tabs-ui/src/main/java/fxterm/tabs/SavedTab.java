@@ -9,6 +9,8 @@ public final class SavedTab {
     /** The shell a plain tab ran (cmd.exe, powershell.exe, pwsh.exe, bash.exe, wsl.exe); null means cmd.exe. */
     public String shell;
     public List<String> claudeArgs = new ArrayList<>();
+    /** CLAUDE_CONFIG_DIR the claude ran with; null for ~/.claude. Waking sets it again, so the session resumes under the same login. */
+    public String claudeHome;
     /** A separator: no program, just a label (title) that groups the tabs under it. */
     public boolean separator;
     /** A separator that heads a sub-group. A Tabs from before reads it as a group of its own. */
@@ -66,6 +68,11 @@ public final class SavedTab {
         return argv;
     }
 
+    /** What the woken program needs in its environment on top of the app's own. */
+    Map<String, String> env() {
+        return claude() && claudeHome != null ? Map.of("CLAUDE_CONFIG_DIR", claudeHome) : Map.of();
+    }
+
     /** The command as it would be typed, for the wake confirmation. */
     String commandLine() {
         return command().stream().map(a -> a.contains(" ") ? "\"" + a + "\"" : a).collect(Collectors.joining(" "));
@@ -75,10 +82,11 @@ public final class SavedTab {
      *  its shell. */
     String resumeLine() {
         var dir = cwd != null ? cwd : System.getProperty("user.home");
-        if (!Os.WIN) return "cd " + Os.quote(dir) + " && " + (claude() ? claudeCommand() : List.of(shell != null ? shell : Os.shellPath()))
+        var set = env().isEmpty() ? "" : Os.WIN ? "set \"CLAUDE_CONFIG_DIR=" + claudeHome + "\" & " : "CLAUDE_CONFIG_DIR=" + Os.quote(claudeHome) + " ";
+        if (!Os.WIN) return "cd " + Os.quote(dir) + " && " + set + (claude() ? claudeCommand() : List.of(shell != null ? shell : Os.shellPath()))
                 .stream().map(Os::quote).collect(Collectors.joining(" "));
         List<String> what = claude() ? claudeCommand() : command();
-        return "cd /d \"" + dir + "\" & " + what.stream().map(a -> a.contains(" ") ? "\"" + a + "\"" : a).collect(Collectors.joining(" "));
+        return "cd /d \"" + dir + "\" & " + set + what.stream().map(a -> a.contains(" ") ? "\"" + a + "\"" : a).collect(Collectors.joining(" "));
     }
 
     /** The shell of a started command line, when it is one of the known shells. */

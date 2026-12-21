@@ -10,7 +10,7 @@ public final class History {
 
     /** One entry, as stored. */
     public static final class Entry {
-        public String id, event, title, cwd, shell, claudeSessionId, customTitle;
+        public String id, event, title, cwd, shell, claudeSessionId, customTitle, claudeHome;
         public List<String> claudeArgs = new ArrayList<>();
         public long at;
         public int lines;
@@ -27,6 +27,7 @@ public final class History {
             s.shell = shell;
             s.claudeSessionId = claudeSessionId;
             s.claudeArgs = new ArrayList<>(claudeArgs);
+            s.claudeHome = claudeHome;
             s.customTitle = customTitle;
             return s;
         }
@@ -61,6 +62,7 @@ public final class History {
         e.shell = s.shell;
         e.claudeSessionId = s.claudeSessionId;
         e.claudeArgs = new ArrayList<>(s.claudeArgs);
+        e.claudeHome = s.claudeHome;
         var text = s.screen == null ? "" : s.screen;
         e.lines = text.isEmpty() ? 0 : (int) text.lines().count();
         writer.execute(() -> {

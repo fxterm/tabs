@@ -8,11 +8,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *  with are not in that file, so they come from the process command line. */
 public final class ClaudeProbe {
 
-    static final Path SESSIONS = Path.of(System.getProperty("user.home"), ".claude", "sessions");
     static final ObjectMapper JSON = new ObjectMapper();
 
     long pid;
     String sessionId, cwd, status, name;
+    /** CLAUDE_CONFIG_DIR of the claude, null when it uses ~/.claude. */
+    String home;
     long statusUpdatedAt;
     List<String> args = List.of();
 
@@ -20,17 +21,19 @@ public final class ClaudeProbe {
     static Optional<ClaudeProbe> of(long ptyPid) {
         return ProcessHandle.of(ptyPid).stream().flatMap(p -> Stream.concat(Stream.of(p), p.descendants()))
                 .filter(p -> Os.WIN ? p.info().command().map(c -> c.toLowerCase().endsWith("claude.exe")).orElse(false)
-                        : Files.isReadable(SESSIONS.resolve(p.pid() + ".json")))
+                        : ClaudeHomes.sessionFile(p.pid()).isPresent())
                 .findFirst().flatMap(p -> read(p.pid()));
     }
 
     static Optional<ClaudeProbe> read(long pid) {
-        var file = SESSIONS.resolve(pid + ".json");
-        if (!Files.isReadable(file)) return Optional.empty();
+        var found = ClaudeHomes.sessionFile(pid);
+        if (found.isEmpty()) return Optional.empty();
+        var file = found.get();
         try {
             var n = JSON.readTree(file.toFile());
             var c = new ClaudeProbe();
             c.pid = pid;
+            c.home = ClaudeHomes.toSet(file);
             c.sessionId = n.path("sessionId").asText(null);
             c.cwd = n.path("cwd").asText(null);
             c.status = n.path("status").asText("");
@@ -60,7 +63,7 @@ public final class ClaudeProbe {
             // claude on a Mac is a versioned binary, not "claude": the processes with a session file are the claudes
             for (var line : Os.out("ps", "-ww", "-Ao", "pid=,args=").split("\\R")) {
                 var m = Pattern.compile("^\\s*(\\d+)\\s+(.*)$").matcher(line);
-                if (m.matches() && Files.isReadable(SESSIONS.resolve(m.group(1) + ".json"))) out.put(Long.parseLong(m.group(1)), m.group(2).strip());
+                if (m.matches() && ClaudeHomes.sessionFile(Long.parseLong(m.group(1))).isPresent()) out.put(Long.parseLong(m.group(1)), m.group(2).strip());
             }
             return out;
         }
@@ -102,6 +105,7 @@ public final class ClaudeProbe {
         s.cwd = cwd;
         s.claudeSessionId = sessionId;
         s.claudeArgs = new ArrayList<>(args);
+        s.claudeHome = home;
         return s;
     }
 }

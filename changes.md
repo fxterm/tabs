@@ -7,3 +7,5 @@ New: a **filter box** over the tab list (Ctrl+Shift+F). Type words from a name, 
 The tab number is a quiet round badge, first in its row. Group titles are soft pills in the group's colour. Headings use a project's long name, else the folder's name.
 
 Also: a command that is only a `.bat` or `.cmd` on PATH starts in a new tab by its bare name (an argument cmd would run as a command of its own is refused, with the reason in the tab). A tab whose program cannot start says why. Project icons show again for projects whose PRP files have the current names. The **label** and **folders** buttons fit at the list's smallest width. `fxterm-tabs ctl` no longer loads JavaFX. The saved session keeps the sub-group levels; an older Tabs reads them as ordinary groups.
+
+Fixed: a claude started with `CLAUDE_CONFIG_DIR` (another Claude Code folder) is now seen by its tab: status, hibernate and wake work, and a woken tab sets `CLAUDE_CONFIG_DIR` again so the session resumes under the same login. The folders are `~/.claude`, this process's `CLAUDE_CONFIG_DIR` and those listed in `~/fxterm/tabs/claude-homes.json` (`{"homes": ["C:\\folder", "C:\\parent\\*"]}`).

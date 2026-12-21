@@ -187,7 +187,7 @@ public final class Sidebar {
         text.setWrapText(true);
         text.setStyle("-fx-text-fill: " + theme.foreground + "; -fx-font-size: 11.5;");
         Runnable done = () -> askEmpty(List.of());
-        var always = Footer.button("Always", "#4a4a4a", "Close a group by itself whenever its last tab leaves (the organize menu changes it back)", () -> {
+        var always = Footer.button("Always close", "#4a4a4a", "Close a group by itself whenever its last tab leaves (the organize menu changes it back)", () -> {
             Settings.cur.emptyGroups = "close";
             Settings.save();
             EmptyGroups.close(app, stillEmpty(labels));

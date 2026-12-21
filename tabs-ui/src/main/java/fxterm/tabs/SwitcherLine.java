@@ -83,7 +83,7 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
 
     /** A heading as a soft pill in its group's colour; `left` is the indent of the line it sits in. */
     private javafx.scene.Node pill(String text, SwitcherRow r, double strength, String more, double left) {
-        var colour = r.colour != null ? r.colour : theme.colors.get(4);
+        var colour = r.colour != null ? r.colour : Ui.mix(theme.foreground, theme.background, 0.15);
         var l = label(text, "-fx-text-fill: " + colour + "; -fx-font-size: 11; " + more + " -fx-background-color: "
                 + Ui.mix(theme.background, colour, strength) + "; -fx-background-radius: 9; -fx-padding: 1 8 1 8;");
         var box = new HBox(l);
@@ -107,7 +107,7 @@ final class SwitcherLine extends ListCell<SwitcherRow> {
 
     private HBox tab(SwitcherRow r) {
         var t = r.tab;
-        var number = label(String.valueOf(r.number), TabCell.badge(String.valueOf(r.number)));
+        var number = label(String.valueOf(r.number), TabCell.badge(theme));
         number.setMinSize(22, 22);
         number.setMaxSize(22, 22);
         number.setAlignment(Pos.CENTER);

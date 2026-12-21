@@ -15,8 +15,8 @@ public final class ProjectIcon {
     static final ObjectMapper JSON = new ObjectMapper();
     /** Looked up again after this long, so an icon proj writes later appears without a restart. */
     static final long FRESH_MS = 60_000;
-    /** Pixels loaded: the largest size drawn (22) on a screen scaled to 200%. */
-    static final int SIZE = 44;
+    /** Pixels loaded: the largest size drawn (32) on a screen scaled to 200%. */
+    static final int SIZE = 64;
 
     /** What one folder shows: a picture (or null), and the name and colour of the letter that stands in for it. */
     record Found(Image image, String name, String colour, long at) { }
@@ -34,9 +34,9 @@ public final class ProjectIcon {
         return find(cwd, false).image;
     }
 
-    /** The picture of exactly this folder's own project or workspace, or null. */
-    static Image at(String folder) {
-        return find(folder, true).image;
+    /** Of exactly this folder's own project or workspace: its picture, and the letter for when it has none. */
+    static Found exactly(String folder) {
+        return find(folder, true);
     }
 
     /** What is known now; what is missing or old is read in the background and shown when it arrives. */

@@ -21,7 +21,6 @@ public final class TabCell extends ListCell<TerminalTab> {
     final Button sleepNow = new Button("Zz");
     /** On a sleeping tab, hovering its grey moon shows this yellow sun: one click wakes the tab. */
     final Button wakeNow = new Button("☀");
-    HBox topBox;
     VBox textBox;
     final Button close = new Button("×");
     final HBox row;
@@ -50,7 +49,7 @@ public final class TabCell extends ListCell<TerminalTab> {
         if (t != null && !isEmpty() && rows != null && getIndex() < rows.size()) {
             var label = t.separator && (!t.collapsed || !side.app.query.isEmpty());
             path = TreeLines.path(i -> side.app.folded(rows.get(i)) ? -1 : depth(rows.get(i)), getIndex(), rows.size(), TREE_X, LEVEL,
-                    getHeight(), t.separator ? Math.floor(getHeight() / 2) + 0.5 : 16.5, label ? getHeight() / 2 + 7 : 0);
+                    getHeight(), t.separator ? Math.floor(getHeight() / 2) + 0.5 : 20.5, label ? getHeight() / 2 + 7 : 0);
         }
         lines.setContent(path);
         // the skin drops children it does not know whenever the graphic changes
@@ -112,32 +111,27 @@ public final class TabCell extends ListCell<TerminalTab> {
         });
         mark.setOnMouseExited(e -> { sleepNow.setVisible(false); wakeNow.setVisible(false); state.setVisible(true); });
         VBox.setVgrow(mark, Priority.ALWAYS);
-        // the project's icon (from proj's prp/proj.json) beside the number
-        // larger than the number, and centred in the room left beside it rather than pressed against it
-        project.setFitWidth(22);
-        project.setFitHeight(22);
+        // the project's icon (from proj's prp/proj.json) leads; the number is a small badge on its corner
+        project.setFitWidth(32);
+        project.setFitHeight(32);
         project.setSmooth(true);
-        letter.setMinSize(20, 20);
-        letter.setMaxSize(20, 20);
+        letter.setMinSize(30, 30);
+        letter.setMaxSize(30, 30);
         letter.setAlignment(Pos.CENTER);
-        var iconBox = new StackPane(project, letter);
-        iconBox.setAlignment(Pos.CENTER);
-        iconBox.setMinHeight(26);
-        HBox.setHgrow(iconBox, Priority.ALWAYS);
-        // the number sits right-aligned in room for two digits, so 1..9 line up with 10 and up
-        number.setMinSize(22, 22);
-        number.setPrefSize(22, 22);
-        number.setMaxSize(22, 22);
+        number.setMinSize(17, 16);
+        number.setMaxHeight(16);
         number.setAlignment(Pos.CENTER);
-        var top = new HBox(0, number, iconBox);
-        topBox = top;
-        // the number on the icon's middle line, not hanging at its top
-        top.setAlignment(Pos.CENTER_LEFT);
-        top.setMinHeight(26);
+        var top = new StackPane(project, letter, number);
+        top.setMinSize(32, 34);
+        top.setMaxSize(32, 34);
+        StackPane.setAlignment(number, Pos.TOP_LEFT);
+        number.setTranslateX(-6);
+        number.setTranslateY(-2);
         var corner = new VBox(0, top, mark);
         corner.setFillWidth(true);
-        corner.setMinWidth(48);
-        corner.setPrefWidth(48);
+        corner.setMinWidth(40);
+        corner.setPrefWidth(40);
+        corner.setPadding(new Insets(0, 2, 0, 6));
         state.setMinWidth(Region.USE_PREF_SIZE);
         corner.setAlignment(Pos.TOP_LEFT);
         row = new HBox(4, corner, text, close);
@@ -235,10 +229,11 @@ public final class TabCell extends ListCell<TerminalTab> {
         });
         // in a narrow list the name shortens, not the count of hidden or hibernated tabs
         zz.setMinWidth(Region.USE_PREF_SIZE);
-        headIcon.setFitWidth(14);
-        headIcon.setFitHeight(14);
+        headLetter.setMinSize(18, 18);
+        headLetter.setMaxSize(18, 18);
+        headLetter.setAlignment(Pos.CENTER);
         headIcon.setSmooth(true);
-        sepRow = new HBox(6, arrow, headIcon, sepLabel, sepLine, zz);
+        sepRow = new HBox(6, arrow, headIcon, headLetter, sepLabel, sepLine, zz);
         sepRow.setAlignment(Pos.CENTER_LEFT);
         // a click on a label (not the end of a drag) folds or unfolds its group
         setOnMouseClicked(e -> {
@@ -268,7 +263,7 @@ public final class TabCell extends ListCell<TerminalTab> {
             setGraphic(null);
             setTooltip(null);
             setContextMenu(null);
-            setStyle(Ui.cell(side.theme, false, null));
+            setStyle(Ui.cell(side.theme, false, null, false));
             setPrefHeight(Sidebar.ROW);
             return;
         }
@@ -289,19 +284,29 @@ public final class TabCell extends ListCell<TerminalTab> {
             var inside = side.app.tabCount(t);
             // the label, its arrow and its line take the group's colour, which the tabs under it wear as their side bar
             var own = side.app.colourOf(t);
-            var group = own != null ? own : side.theme.colors.get(4);
+            // without a colour of its own a group is the grey of the theme's text, never a colour nobody chose
+            var group = own != null ? own : Ui.mix(side.theme.foreground, side.theme.background, 0.15);
             var sub = t.level > 0;
             var deep = t.level > 1;
             // a sub-group's heading is light: indented, smaller, as written, without the line
             // the title is a soft pill in the group's own colour, a shade off the list's dark
             // from the third level on, plain text without the pill: the tree's lines carry the depth
-            var pill = deep ? "transparent" : Ui.mix(side.theme.background, group, sub ? 0.14 : 0.22);
+            var pill = deep ? "transparent" : Ui.mix(side.theme.background, group, own != null ? 0.24 : 0.14);
             sepLabel.setStyle("-fx-text-fill: " + (deep ? Ui.mix(group, side.theme.foreground, 0.35) : group) + "; -fx-background-color: " + pill + "; -fx-background-radius: 9; -fx-padding: "
                     + (deep ? "1 4 1 2;" : "1 8 1 8;") + (sub ? " -fx-font-size: 11;" : " -fx-font-size: 11.5; -fx-font-weight: bold;"));
-            var picture = t.folder == null ? null : ProjectIcon.at(t.folder);
-            headIcon.setImage(picture);
-            headIcon.setVisible(picture != null);
-            headIcon.setManaged(picture != null);
+            var icon = side.app.headIcon(t);
+            headIcon.setImage(icon.image());
+            headIcon.setVisible(icon.image() != null);
+            headIcon.setManaged(icon.image() != null);
+            headIcon.setFitWidth(sub ? 18 : 20);
+            headIcon.setFitHeight(sub ? 18 : 20);
+            var first = icon.image() == null && icon.name() != null && !icon.name().isBlank();
+            headLetter.setVisible(first);
+            headLetter.setManaged(first);
+            if (first) {
+                headLetter.setText(icon.name().substring(0, icon.name().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT));
+                headLetter.setStyle("-fx-background-color: " + icon.colour() + "; -fx-background-radius: 4; -fx-text-fill: #ffffff; -fx-font-size: 10; -fx-font-weight: bold;");
+            }
             arrow.setStyle("-fx-text-fill: " + group + (sub ? "; -fx-font-size: 10; -fx-min-width: 10;" : "; -fx-font-size: 12; -fx-min-width: 12;"));
             sepLine.setVisible(!sub);
             sepLine.setStyle("-fx-background-color: " + (own != null ? group : "rgba(128,128,128,0.35)")
@@ -342,16 +347,15 @@ public final class TabCell extends ListCell<TerminalTab> {
         var n = side.app.firstNumber();
         for (var i = 0; i < getIndex() && i < getListView().getItems().size(); i++) if (!getListView().getItems().get(i).separator) n++;
         number.setText(String.valueOf(n));
-        number.setStyle(badge(number.getText()));
+        number.setStyle(badge(side.theme));
         var icon = ProjectIcon.find(TabsWindow.place(t));
         project.setImage(icon.image());
         project.setVisible(icon.image() != null);
         var initial = icon.image() == null && icon.name() != null && !icon.name().isBlank();
-        letter.setVisible(initial);
-        if (initial) {
-            letter.setText(icon.name().substring(0, icon.name().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT));
-            letter.setStyle("-fx-background-color: " + icon.colour() + "; -fx-background-radius: 5; -fx-text-fill: #ffffff; -fx-font-size: 12; -fx-font-weight: bold;");
-        }
+        // no project at all (the home folder): a plain prompt, so the number still has something to sit on
+        letter.setVisible(icon.image() == null);
+        letter.setText(initial ? icon.name().substring(0, icon.name().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT) : "›_");
+        letter.setStyle("-fx-background-color: " + (initial ? icon.colour() : "#5a5f69") + "; -fx-background-radius: 7; -fx-text-fill: #ffffff; -fx-font-size: " + (initial ? 16 : 13) + "; -fx-font-weight: bold;");
         // the name follows the tab's title by itself: a title a program rewrites ten times a second changes this one
         // label and nothing else, with no redraw of the list
         name.textProperty().unbind();
@@ -400,7 +404,7 @@ public final class TabCell extends ListCell<TerminalTab> {
     void paint(boolean selected, String colour) {
         var asks = getItem() != null && !getItem().separator && getItem().attention();
         var indent = getItem() == null || getItem().separator ? 0 : LEVEL * depth(getItem());
-        setStyle((asks ? Ui.cellAsking(side.theme, selected) : Ui.cell(side.theme, selected, colour))
+        setStyle((asks ? Ui.cellAsking(side.theme, selected) : Ui.cell(side.theme, selected, colour, getItem() != null && getItem().color.get() != null))
                 + (indent > 0 ? " -fx-padding: 3 2 3 " + (4 + indent) + ";" : ""));
         textOn(selected, asks && !selected ? null : colour);
         // a tab asleep is dulled (its text, number and icon) so the live ones stand out; the active one a little less
@@ -408,8 +412,10 @@ public final class TabCell extends ListCell<TerminalTab> {
         var dull = asleep ? (selected ? 0.75 : 0.45) : 1.0;
         if (textBox != null) textBox.setOpacity(dull);
         // the number stays bright on a sleeping tab: it is what gets read and typed
-        project.setOpacity(dull);
-        letter.setOpacity(dull);
+        // the icon less than the text: it is what tells the projects apart
+        var icon = asleep ? Math.max(dull, 0.7) : 1.0;
+        project.setOpacity(icon);
+        letter.setOpacity(icon);
     }
 
     /** On the active tab the text is white or black, whichever stands out more from its fill, and the folder and
@@ -417,18 +423,18 @@ public final class TabCell extends ListCell<TerminalTab> {
     void textOn(boolean selected, String colour) {
         var t = side.theme;
         var fg = selected ? Ui.textOn(Ui.frame(t, colour)) : colour != null && Ui.fullColour ? Ui.shade(t.foreground, 20) : t.foreground;
-        number.setStyle(badge(number.getText()));
+        number.setStyle(badge(side.theme));
         name.setStyle("-fx-text-fill: " + fg + "; -fx-font-size: 15; -fx-font-weight: bold;");
         activity.show(getItem(), Color.web(fg), Color.web(side.theme.colors.get(4)));
         sub.setStyle("-fx-text-fill: " + fg + "; -fx-opacity: " + (selected ? 0.9 : 0.75) + "; -fx-font-size: 12;");
         path.setStyle("-fx-text-fill: " + fg + "; -fx-opacity: " + (selected ? 0.75 : 0.55) + "; -fx-font-size: 10.5;");
     }
 
-    /** The tab's number in a round badge, as a notification count is shown; room for two digits, smaller type for three. */
-    static String badge(String number) {
+    /** The tab's number in a small badge on the icon's corner, cut out in the list's own dark. */
+    static String badge(TabbyTheme theme) {
         // quiet: a number is for reading and typing, not a call for attention
-        return "-fx-background-color: rgba(150,150,150,0.22); -fx-background-radius: 11; -fx-text-fill: #cfcfcf; -fx-font-weight: bold; -fx-font-size: "
-                + (number != null && number.length() > 2 ? 10 : 12) + ";";
+        return "-fx-background-color: " + theme.background + "; -fx-background-radius: 8; -fx-border-color: rgba(150,150,150,0.35); -fx-border-radius: 8; -fx-text-fill: "
+                + Ui.mix(theme.foreground, theme.background, 0.12) + "; -fx-font-weight: bold; -fx-padding: 0 3 0 3; -fx-font-size: 10;";
     }
 
     final String ramStyle;
@@ -506,6 +512,8 @@ public final class TabCell extends ListCell<TerminalTab> {
     final Region sepLine = new Region();
     /** The icon of the workspace, org or project a label stands for. */
     final javafx.scene.image.ImageView headIcon = new javafx.scene.image.ImageView();
+    /** Its first letter, for a project without a picture. */
+    final Label headLetter = new Label();
     final Tooltip sepTip = new Tooltip();
     final HBox sepRow;
 

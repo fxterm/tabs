@@ -10,7 +10,9 @@ New: **Sessions**. The sun button ("Restore all") is gone, because one stray cli
 
 New for scripts: `ctl tree`, `place`, `move group=`, `organize`, `level`, `close-group`, `close-empty-groups`, `setting`; `list` gives a label's level and folder, `whoami` the way down.
 
-**Icons**: a project's picture is found by the path in its `proj.json` too, else its org's is shown, else its first letter on a colour; headings carry the icon of the workspace, org or project. They are read in the background, so a slow network drive no longer holds up the list.
+**Icons**: a project's picture is found by the path in its `proj.json` too, else its org's is shown, else its first letter on a colour; headings carry the icon of the workspace, org or project. They are read in the background, so a slow network drive no longer holds up the list. Headings made by hand or by an older version get theirs too, and a group without a colour is grey instead of blue.
+
+New look of the list: the project icon is larger and carries the tab's number as a small badge; a group's colour shows on its label and on the shown tab, and a tab given a colour of its own keeps a bar. **Colour…** opens twelve calm colours in three shades, none, your own last ones and any hex value, all by keyboard.
 
 **The session is saved every few minutes**, not only when Tabs quits: after a crash or a Windows restart the tabs and groups come back as they were.
 

@@ -12,18 +12,7 @@ import littlejlib.vertbar.VertBar;
  *  past the window's height the list scrolls. Right-click a tab: rename, colour, close. */
 public final class Sidebar {
 
-    static final double ROW = 64, SEPARATOR_ROW = 30, SUB_ROW = 22;
-    static final Map<String, Integer> COLOURS = new LinkedHashMap<>();
-
-    static {
-        COLOURS.put("Red", 1);
-        COLOURS.put("Green", 2);
-        COLOURS.put("Yellow", 3);
-        COLOURS.put("Blue", 4);
-        COLOURS.put("Magenta", 5);
-        COLOURS.put("Cyan", 6);
-    }
-
+    static final double ROW = 64, SEPARATOR_ROW = 30, SUB_ROW = 26;
     final TabsWindow app;
     final TabbyTheme theme;
     final ListView<TerminalTab> list;
@@ -231,7 +220,7 @@ public final class Sidebar {
     ContextMenu menu(TerminalTab t) {
         var rename = new MenuItem("Rename…");
         rename.setOnAction(e -> rename(t));
-        var colour = colourMenu("Colour", hex -> recolour(t, hex));
+        var colour = colourItem("Colour", t.color.get(), hex -> recolour(t, hex));
         // browser-style: copy, this tab, closing
         var copyDir = new MenuItem("Copy folder path");
         copyDir.setOnAction(e -> app.copy(t.where()));
@@ -312,20 +301,10 @@ public final class Sidebar {
         return out;
     }
 
-    /** The colour choices (none, then the theme's six), each handed to what the menu is for. */
-    Menu colourMenu(String title, java.util.function.Consumer<String> apply) {
-        var colour = new Menu(title);
-        var none = new MenuItem("None");
-        none.setOnAction(e -> apply.accept(null));
-        colour.getItems().add(none);
-        COLOURS.forEach((name, index) -> {
-            var swatch = new Region();
-            swatch.setMinSize(12, 12);
-            swatch.setStyle("-fx-background-color: " + theme.colors.get(index) + "; -fx-background-radius: 2;");
-            var item = new MenuItem(name, swatch);
-            item.setOnAction(e -> apply.accept(theme.colors.get(index)));
-            colour.getItems().add(item);
-        });
+    /** Opens the colours, each choice handed to what the menu is for. */
+    MenuItem colourItem(String title, String current, java.util.function.Consumer<String> apply) {
+        var colour = new MenuItem(title + "…");
+        colour.setOnAction(e -> ColourPicker.show(app, title, current, apply));
         return colour;
     }
 
@@ -353,7 +332,7 @@ public final class Sidebar {
         hide.setOnAction(e -> app.zz(t));
         icon(hide, "Zz");
         // the label's colour is the colour of every tab under it
-        var colour = colourMenu("Colour the group", hex -> app.colourGroup(t, hex));
+        var colour = colourItem("Colour the group", t.color.get(), hex -> app.colourGroup(t, hex));
         icon(colour, "◐");
         // the whole group, in order, to another window of this process or to a new one; its tabs keep running
         var moveTo = new Menu("Move group to window");

@@ -68,6 +68,14 @@ final class TreeCtl {
                 }
             }
             case "setting" -> setting(r, out);
+            // for tests: the colours, opened for a tab or a label, pictured, given keys
+            case "colours" -> {
+                var t = Control.tab(app, r);
+                ColourPicker.show(t.owner, "Colour", t.color.get(), hex -> { if (t.separator) t.owner.colourGroup(t, hex); else t.owner.sidebar.recolour(t, hex); });
+            }
+            case "colours-shot" -> Snapshot.write(ColourPicker.open.stage.getScene(), Control.need(r, "file"));
+            case "colours-key" -> TestHooks.pressKeys(ColourPicker.open.stage.getScene(), Control.need(r, "spec"));
+            case "colours-type" -> { ColourPicker.open.field.requestFocus(); ColourPicker.open.field.setText(Control.need(r, "text")); }
             // for tests: the question of organize ask=true, pictured or answered
             case "organize-shot" -> Snapshot.write(OrganizeDialog.open.stage.getScene(), Control.need(r, "file"));
             case "organize-key" -> TestHooks.pressKeys(OrganizeDialog.open.stage.getScene(), Control.need(r, "spec"));

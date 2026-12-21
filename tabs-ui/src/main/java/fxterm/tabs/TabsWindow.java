@@ -1112,6 +1112,38 @@ public final class TabsWindow {
         return List.copyOf(tabs.subList(from, to));
     }
 
+    /** The folder a label stands for: its own, else (a label typed by hand, or from before labels had folders) the one of
+     *  that name over a tab in it, else the one of that name in the folder of the group around it. Only paths are compared,
+     *  no disk is touched. Null when nothing fits. */
+    Path headFolder(TerminalTab head) {
+        if (head.folder != null) return Path.of(head.folder);
+        var name = FolderGroups.same(head.shown());
+        for (var t : group(head)) {
+            if (t.separator) continue;
+            for (var f = FolderGroups.folder(place(t), false); f != null && f.getFileName() != null; f = f.getParent())
+                if (FolderGroups.same(f.getFileName().toString()).equals(name)) return f;
+        }
+        var over = headOf(head) instanceof TerminalTab up ? headFolder(up) : null;
+        try {
+            return over == null ? null : over.resolve(head.shown());
+        } catch (InvalidPathException e) {
+            return null;
+        }
+    }
+
+    /** A label's picture or letter: its folder's own, else that of a project of its name among its tabs, else the one all its tabs share. */
+    ProjectIcon.Found headIcon(TerminalTab head) {
+        var f = headFolder(head);
+        var found = f == null ? ProjectIcon.NOTHING : ProjectIcon.exactly(f.toString());
+        if (found.image() != null || found.name() != null) return found;
+        var name = FolderGroups.same(head.shown());
+        var inside = group(head).stream().filter(t -> !t.separator).map(t -> ProjectIcon.find(place(t))).toList();
+        var named = inside.stream().filter(i -> i.name() != null && FolderGroups.same(i.name()).equals(name)).findFirst();
+        // an org without a project file of its own wears the picture when all its tabs are of one project
+        return named.orElseGet(() -> !inside.isEmpty() && inside.getFirst().image() != null
+                && inside.stream().map(ProjectIcon.Found::name).distinct().count() == 1 ? inside.getFirst() : found);
+    }
+
     /** How many tabs a label holds. */
     int tabCount(TerminalTab head) {
         return (int) group(head).stream().filter(x -> !x.separator).count();

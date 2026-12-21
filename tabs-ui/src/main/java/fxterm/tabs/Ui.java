@@ -81,11 +81,12 @@ public final class Ui {
     /** A row's patch stands off the window's edge by about what the divider and the card leave on its other side. */
     static final String ROW_PATCH = "-fx-background-insets: 1 0 1 6; -fx-border-insets: 1 0 1 6; -fx-background-radius: 8; ";
 
-    static String cell(TabbyTheme t, boolean selected, String colour) {
+    static String cell(TabbyTheme t, boolean selected, String colour, boolean own) {
         if (!fullColour) {
-            var bar = colour != null ? colour : "transparent";
+            // a group's colour shows on its label and on the shown tab only; a colour given to the tab itself is a bar too
+            var bar = colour != null && own ? mix(colour, t.background, 0.25) : "transparent";
             // the selected row is a rounded patch, a shade off whatever the window's wash is
-            var fill = selected ? "rgba(128,128,128,0.28)" : "-tabs-wash";
+            var fill = !selected ? "-tabs-wash" : colour != null ? mix(t.background, colour, 0.27) : "rgba(128,128,128,0.28)";
             return ROW_PATCH + "-fx-padding: 3 2 3 4; -fx-border-width: 0 0 0 3; -fx-border-color: " + bar + "; -fx-background-color: " + fill + ";";
         }
         if (selected) {

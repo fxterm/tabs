@@ -4,12 +4,13 @@
 #   swap.ps1             stops and says why when a claude is waiting for an answer or working
 #   swap.ps1 -Jar <file> puts that jar in dist instead of shade\fxterm-tabs.jar (e.g. a downloaded release jar)
 #   swap.ps1 -Force      hibernates a claude that is waiting for an answer too (the question is lost; the session resumes)
+#   swap.ps1 -Patch <ps1> runs that script after Tabs has closed and before it starts again
 # A copy of the saved state is kept as session.before-swap-<time>.json in ~\fxterm\tabs.
 #   swap.ps1 -Install <exe> -ExeFile <file>   with -Install: put this exe there instead of the one the build made (a release's exe)
 #   swap.ps1 -Install <exe>  the window is the installed exe at that path (wherever you installed it), not dist\:
 #                        that exe is the one closed, replaced by the exe the build made (app\target\jr, which runs
 #                        dist\fxterm-tabs.jar) and started again, so the new build runs from the same place as before
-param([switch]$Force, [int]$CalmSeconds = 30, [int]$WaitMinutes = 8, [string]$Jar, [string]$Install, [string]$ExeFile)
+param([switch]$Force, [int]$CalmSeconds = 30, [int]$WaitMinutes = 8, [string]$Jar, [string]$Install, [string]$ExeFile, [string]$Patch)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $exe = if ($Install) { (Resolve-Path $Install).Path } else { Join-Path $here 'dist\fxterm-tabs.exe' }
@@ -64,13 +65,16 @@ while ((Get-Process -Id $proc.Id -ErrorAction SilentlyContinue) -and (Get-Date) 
 }
 if (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue) { throw "Tabs did not close; nothing was swapped" }
 
+# -Patch <script>: a repair of the saved state, run while nothing holds it (between the close and the start)
+if ($Patch) { & $Patch }
+
 # 4. the new jar, and start
 $newJar = if ($Jar) { $Jar } else { Join-Path $here 'shade\fxterm-tabs.jar' }
 Copy-Item $newJar (Join-Path $here 'dist\fxterm-tabs.jar') -Force
 if ($Install) { Copy-Item $(if ($ExeFile) { $ExeFile } else { Join-Path $here 'app\target\jr\fxterm-tabs.exe' }) $exe -Force }
 # through Explorer, never as a child of this (claude) session: the new Tabs would inherit its environment (session id and all)
 Start-Process explorer.exe -ArgumentList "`"$exe`""
-$until = (Get-Date).AddSeconds(90); $after = $null
+$until = (Get-Date).AddSeconds(180); $after = $null
 while (-not $after -and (Get-Date) -lt $until) {
     Start-Sleep -Seconds 3
     try { $after = (Ctl 'list').windows | ForEach-Object { $_.tabs.Count } } catch { }

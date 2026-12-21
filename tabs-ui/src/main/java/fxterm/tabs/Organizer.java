@@ -34,15 +34,25 @@ final class Organizer {
         var done = new CompletableFuture<Plan>();
         var wheres = w.realTabs().stream().map(TabsWindow::place).filter(Objects::nonNull).toList();
         var titles = w.realTabs().stream().map(TerminalTab::shown).toList();
-        Thread.ofPlatform().daemon().name("organize").start(() -> {
+var sessions = new LinkedHashMap<TerminalTab, SavedTab>();
+for (var t : w.realTabs()) if (t.quickSave(false) instanceof SavedTab s && s.claude()) sessions.put(t, s);
+var places = new HashMap<TerminalTab, String>();
+sessions.keySet().forEach(t -> places.put(t, TabsWindow.place(t)));
+Thread.ofPlatform().daemon().name("organize").start(() -> {
             var reader = WsInfo.read(wheres);
             var spaces = wheres.stream().map(x -> FolderGroups.folder(x, false)).filter(Objects::nonNull)
                     .map(f -> FolderTree.workspace(f, reader)).filter(Objects::nonNull).distinct().toList();
             Projects.read(spaces);
             WsInfo.read(titles.stream().map(x -> Projects.named(x, spaces)).filter(Objects::nonNull).map(Path::toString).toList());
+            var worked = new HashMap<TerminalTab, Path>();
+            sessions.forEach((t, s) -> {
+                if (vague(FolderGroups.folder(places.get(t), false), reader)
+                        && TranscriptGuess.of(s.claudeHome, s.claudeSessionId, spaces) instanceof Path p) worked.put(t, p);
+            });
+            WsInfo.read(worked.values().stream().map(Path::toString).toList());
             Platform.runLater(() -> {
                 try {
-                    done.complete(plan(w, reader, spaces));
+                    done.complete(plan(w, reader, spaces, worked));
                 } catch (RuntimeException e) {
                     System.err.println("fxterm-tabs: organizing failed: " + e);
                     done.completeExceptionally(e);
@@ -52,7 +62,7 @@ final class Organizer {
         return done;
     }
 
-    private static Plan plan(TabsWindow w, TwoLevels.Reader reader, List<Path> spaces) {
+    private static Plan plan(TabsWindow w, TwoLevels.Reader reader, List<Path> spaces, Map<TerminalTab, Path> worked) {
         var sure = new LinkedHashMap<TerminalTab, List<Node>>();
         var doubtful = new ArrayList<TerminalTab>();
         for (var t : w.realTabs()) {
@@ -62,7 +72,7 @@ final class Organizer {
         }
         var known = new HashMap<String, Node>();
         sure.values().forEach(way -> way.forEach(n -> { if (n.folder() != null) known.putIfAbsent(FolderGroups.same(n.name()), n); }));
-        return new Plan(sure, doubtful.stream().map(t -> new Doubt(t, choices(w, t, reader, spaces, known))).toList());
+        return new Plan(sure, doubtful.stream().map(t -> new Doubt(t, choices(w, t, reader, spaces, known, worked.get(t)))).toList());
     }
 
     /** A folder that does not say what the tab is about: none, the home folder, a drive's root, a workspace's own. */
@@ -71,7 +81,7 @@ final class Organizer {
                 || FolderGroups.same(f.toString()).equals(FolderGroups.same(System.getProperty("user.home")));
     }
 
-    private static List<Choice> choices(TabsWindow w, TerminalTab t, TwoLevels.Reader reader, List<Path> spaces, Map<String, Node> known) {
+    private static List<Choice> choices(TabsWindow w, TerminalTab t, TwoLevels.Reader reader, List<Path> spaces, Map<String, Node> known, Path worked) {
         var out = new ArrayList<Choice>();
         if (Projects.named(t.shown(), spaces) instanceof Path p) {
             var way = FolderTree.chain(p, reader);
@@ -86,6 +96,12 @@ final class Organizer {
         var own = f != null && reader.workspace(f) != null ? FolderTree.chain(f, reader) : List.<Node>of();
         if (!own.isEmpty() && !own.equals(here)) out.add(new Choice(text(own) + "   (its folder)", own, null));
         out.add(new Choice("In no group, at the top", List.of(), null));
+        if (worked != null) {
+            // offered, never the default: right after "stays where it is", else last
+            var way = FolderTree.chain(worked, reader);
+            var at = here.isEmpty() ? out.size() : 1 + (int) out.stream().takeWhile(c -> c.way != here).count();
+            out.add(at, new Choice(text(way) + "   (what it worked on)", way, worked.toString()));
+        }
         return out;
     }
 

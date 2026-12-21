@@ -74,6 +74,7 @@ public class NewTabTest {
         var img = new java.awt.image.BufferedImage(32, 32, java.awt.image.BufferedImage.TYPE_INT_RGB);
         for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++) img.setRGB(x, y, rgb);
         javax.imageio.ImageIO.write(img, "png", repo.resolve("icon.png").toFile());
+        Files.writeString(repo.resolve("prp", "000100-x.md"), "x");
         Files.writeString(repo.resolve("prp", "proj.json"), "{\"uuid\":\"00000000-0000-0000-0000-" + String.format("%012x", rgb) + "\",\"name\":\"" + repo.getFileName() + "\",\"icon\":\"icon.png\"}");
     }
 

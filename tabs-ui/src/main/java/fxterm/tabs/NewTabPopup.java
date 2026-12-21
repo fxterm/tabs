@@ -28,7 +28,7 @@ final class NewTabPopup {
     ListView<NewTabRow> list;
     volatile NewTabRows.Known known;
     List<NewTabRow> typed = List.of();
-    boolean filling, chooser;
+    boolean filling, chooser, moved;
     volatile boolean loading;
     int generation;
     private final ExecutorService paths = Executors.newSingleThreadExecutor(r -> Thread.ofPlatform().daemon().name("newtab-path").unstarted(r));
@@ -69,6 +69,9 @@ final class NewTabPopup {
         filter.setStyle("-fx-font-size: 15; -fx-padding: 8 10 8 10;");
         list = new ListView<>();
         list.setFocusTraversable(false);
+        var none = new Label("No folder fits. F2 opens the default folder; paste a full path to open any other.");
+        none.setStyle("-fx-text-fill: " + Ui.mix(fg, theme.background, 0.45) + "; -fx-font-size: 12.5;");
+        list.setPlaceholder(none);
         list.setCellFactory(v -> new NewTabLine(theme, this, this::confirm));
         list.setStyle("-fx-background-color: transparent; -fx-control-inner-background: " + Ui.shade(theme.background, -4) + ";");
         var title = new Label("New tab: which folder?");
@@ -141,6 +144,7 @@ final class NewTabPopup {
     /** What is typed changed: the words filter at once; a path is looked at on the other thread. */
     private void typedChanged(String now) {
         var gen = ++generation;
+        moved = false;
         if (!NewTabRows.pathLike(now)) typed = List.of();
         else paths.execute(() -> {
             var rows = NewTabRows.typed(now);
@@ -149,9 +153,9 @@ final class NewTabPopup {
         fill(false);
     }
 
-    /** Refills the list. `keep`: the chosen row stays chosen if it is still there (rows arrived); else the first is chosen. */
+    /** Refills the list. `keep`: rows arrived; a row the user moved to stays chosen if it is still there, else the first is chosen (the best fit for what is typed). */
     void fill(boolean keep) {
-        var was = keep ? list.getSelectionModel().getSelectedItem() : null;
+        var was = keep && moved ? list.getSelectionModel().getSelectedItem() : null;
         var rows = NewTabRows.filter(NewTabRows.all(known), typed, filter.getText());
         filling = true;
         try {
@@ -199,6 +203,7 @@ final class NewTabPopup {
 
     void move(int by) {
         if (list.getItems().isEmpty()) return;
+        moved = true;
         var to = Math.clamp(list.getSelectionModel().getSelectedIndex() + by, 0, list.getItems().size() - 1);
         list.getSelectionModel().select(to);
         list.scrollTo(Math.max(0, to - 4));

@@ -2,6 +2,8 @@ New: **groups in two levels**. The **▤ folders** button now has **Org, then re
 
 New: **fold and hibernate by level**. A label's menu has *Fold more* (open only this one and fold all others, fold its sub-groups, open everything in it) and *Hibernate* (this group's tabs, or all tabs outside it); the ▤ folders menu folds everything, shows headings only, expands everything, or hibernates all tabs. Hibernating many asks first and leaves awake a pinned tab, a claude in the middle of a reply and a shell with a program running. `ctl fold` and `ctl hibernate-many`.
 
+New: the **new-tab popup**. The + button and Ctrl+Shift+T no longer open a tab in one fixed folder: a popup lists the shown tab's folder (chosen, so Enter alone opens there), the default folder (F2 from anywhere), the folders of the open tabs, recent folders from History and the projects of the workspaces, with their icons and `workspace › org › repo` paths. Type to filter or paste a path (Tab completes it), F3 opens the system's folder chooser, Esc opens nothing. Folders are read off the window's thread, so a slow drive never freezes it. The gear menu's **New tab asks for a folder** turns it off (a tab then opens at once, as before). `ctl new-tab-popup`, `new-tab-popup-rows`, `new-tab-popup-key`, `new-tab-popup-shot`, `new-tab-asks`.
+
 New: a **filter box** over the tab list (Ctrl+Shift+F). Type words from a name, folder or group, or a tab's number, or a regular expression. Up and Down go through the matches, Enter stays on one, Esc leaves. Folded groups are searched too. `ctl filter`.
 
 The tab number is a quiet round badge, first in its row. Group titles are soft pills in the group's colour. Headings use a project's long name, else the folder's name.

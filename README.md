@@ -87,6 +87,10 @@ Each window has its own colour, never one that another open window wears, and ca
 
 Ctrl+Tab opens a popup that goes to a tab in any window. The list on the left holds every awake tab, under its group, under its window, and then the same again for the hibernated tabs; the right side shows what the highlighted tab shows now, or its saved text when it sleeps. Type to filter: a tab's number, part of its name or folder, a window's or group's name, several words at once. Up and Down move, Enter goes there, Backspace takes back what was typed, Esc closes.
 
+### The new-tab popup
+
+The + button and Ctrl+Shift+T ask where the new tab should open. A popup with a box on top lists folders: the shown tab's folder first and already chosen (so Enter alone opens a tab there), then the default folder, the folders of the other open tabs (most used first), recent folders from History, and the projects of every workspace (its folders two levels down, without dot folders, `target`, `node_modules`, `prp`, `dist` and `build`). Each row shows the project's icon, the folder's name and its path (`workspace › org › repo` inside a workspace). Type to filter (every word must be in the path; a folder whose name starts with a word comes first). A pasted or typed path that exists is the first row, and a path ending with a separator lists its sub-folders. Tab puts the chosen row into the box, F2 opens the default folder whatever is typed, F3 asks the system for any folder, Esc opens nothing. The legend at the bottom is clickable. Disk work (History, workspaces, a slow network drive) runs off the window's thread, is cached for a few minutes, and its rows join the list without moving the chosen one. The gear menu's "New tab asks for a folder" turns it off, and a tab then opens at once as before. From a script: `ctl new-tab-popup [query=]`, `new-tab-popup-rows`, `new-tab-popup-key spec=`, `new-tab-popup-shot file=`, `new-tab-asks [on=]`.
+
 ### A tab that asks for you
 
 A program in a tab that is blocked on you (Claude Code, say) runs `fxterm-tabs ctl attention on`; Tabs finds that tab by itself. Its row turns amber with a softly glowing bell, Tabs plays one quiet sound, and a small popup asks whether to switch to that tab: Yes (F2), No (Esc), and with no answer in 20 seconds Tabs switches there by itself. Keys are ignored for the first moments, so what you were typing cannot answer it. `fxterm-tabs ctl attention off` takes the bell away, and so does typing in that tab. A title that starts with a bell, a warning sign, a siren or an exclamation mark does the same, and keeps the mark in the window title and tooltip. Only the animated marks programs cycle through (claude's stars, braille dots, the spinning bar) are replaced by Tabs' own activity ring. Only the bell glows; no row moves or changes size, so the tab list never shakes.
@@ -169,7 +173,7 @@ What differs from Windows:
 
 ## Keys
 
-- Ctrl+Shift+T new tab, Ctrl+Shift+N new window, Ctrl+Shift+W close tab
+- Ctrl+Shift+T new tab (asks for a folder first: see the new-tab popup), Ctrl+Shift+N new window, Ctrl+Shift+W close tab
 - Ctrl+Tab opens the tab switcher (Ctrl+Shift+Tab opens it one up): type a number or part of a name, Up/Down, Enter; Ctrl+1..9 or Alt+1..9 go straight to a tab
 - Ctrl+Shift+PgUp / PgDn move the tab up / down
 - Ctrl+Shift+E compose, Ctrl+Shift+H history, Ctrl+F find, F4 contents (F2 / F3 switch its tabs), F5 files

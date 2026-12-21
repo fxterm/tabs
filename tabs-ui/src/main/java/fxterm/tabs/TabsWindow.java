@@ -522,6 +522,27 @@ public final class TabsWindow {
         show(t);
     }
 
+    /** A new shell in this folder (null: the default folder), shown. Where it lands in the list is Placement's business. */
+    TerminalTab openIn(String dir) {
+        var t = app.wire(dir == null ? TerminalTab.fresh(options, theme) : new TerminalTab(options, theme, ClaudeProbe.tokens(options.shell), dir));
+        Placement.add(app, t, null, null, this, true);
+        list.getSelectionModel().select(t);
+        return t;
+    }
+
+    /** A saved session opened again as a tab of its own, started, without leaving what is shown now. */
+    TerminalTab reopen(SavedTab s) {
+        var t = app.wire(new TerminalTab(options, theme, s.command(), s.cwd));
+        t.custom.set(s.customTitle);
+        t.title.set(s.title);
+        t.env = s.env();
+        if (s.claude()) t.lastClaude = s;
+        Placement.add(app, t, null, null, this, true);
+        start(t);
+        app.refreshAll();
+        return t;
+    }
+
     static boolean inside(javafx.scene.Node n, javafx.scene.Node parent) {
         for (var p = n; p != null; p = p.getParent()) if (p == parent) return true;
         return false;

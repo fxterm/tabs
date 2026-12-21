@@ -19,6 +19,9 @@ final class HistoryMarks {
     HistoryMarks() {
         filter.setValue("All entries");
         sort.setValue("Last active");
+        // the box of a check box is light unless said: dark here, as the rest of the pane
+        var css = ".check-box .box { -fx-background-color: rgba(128,128,128,0.35); -fx-background-radius: 3; } .check-box .mark { -fx-background-color: transparent; } .check-box:selected .mark { -fx-background-color: #e8e8e8; }";
+        every.getStylesheets().add("data:text/css;base64," + Base64.getEncoder().encodeToString(css.getBytes(StandardCharsets.UTF_8)));
         every.setTooltip(new Tooltip("Show every save of a claude session, not only the newest"));
     }
 

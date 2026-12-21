@@ -389,7 +389,7 @@ public final class TestHooks {
             Bench.sleep(3000);
             Platform.runLater(() -> System.err.println("test-menu: clipboard = " + javafx.scene.input.Clipboard.getSystemClipboard().getString()));
         });
-        // Ctrl+2 jumps to tab 2, then "Restore all" wakes every sleeping tab
+        // Ctrl+2 jumps to tab 2, then waking all every sleeping tab
         if (o.testWakeAll) Thread.ofPlatform().daemon().start(() -> {
             Bench.sleep(1500);
             Platform.runLater(() -> {

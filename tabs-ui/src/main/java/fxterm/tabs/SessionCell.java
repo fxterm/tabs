@@ -31,7 +31,6 @@ final class SessionCell extends ListCell<SessionRow> {
         box.setAlignment(Pos.CENTER_LEFT);
         box.getChildren().addAll(tick, middle, side);
         setPrefWidth(0);
-        setStyle("-fx-background-color: transparent;");
     }
 
     @Override

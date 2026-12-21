@@ -65,7 +65,7 @@ When Tabs closes it saves every tab. When it starts again, every tab comes back 
 - A shell wakes in its last folder.
 - A Claude Code tab wakes as the same conversation with the same flags (`claude ... --resume <id>`).
 - If a shell had been running Claude Code before Tabs closed, F3 resumes that last conversation instead.
-- The sun button in the row above the tab list ("Restore all") wakes every sleeping tab in the window.
+- The layers button in the row above the tab list opens **Sessions** (below): the tabs that were alive the last time Tabs ran, to restore one by one.
 
 A sleeping tab is dulled in the list and carries a grey moon; hover the moon and it turns into a yellow sun, and one click wakes the tab. To put a tab to sleep yourself, hover its RAM figure and click Zz, or choose Hibernate in its menu. When memory runs short, hidden Claude tabs that have been idle are put to sleep for you.
 
@@ -81,7 +81,7 @@ Drag a tab out of the window and it opens in a new window, with its program stil
 
 ### Window names and colours
 
-Each window has its own colour, never one that another open window wears, and can be given a name. A wash of the colour lies behind everything around the terminal (title bar, tab list, footer), and the icon wears it too, so windows tell apart at a glance. The row above the tab list has flat icon buttons, with colour when the mouse is over one: History, the window's colour, its name, Restore all (the sun) and Settings (the gear). Name and colour are kept across restarts. "No colour" in the colour menu gives the plain dark look and the untinted icon, and "Default name (Window N)" in the gear menu clears the name; `ctl window-colour colour=none` and `ctl window-name name=` do the same. The gear menu's "Default folder for new tabs…" sets where a new tab opens (kept in `folder.json`, one setting for every window; a folder given with `open <dir>`, `ctl new dir=` or `--cwd` still wins, and empty means the home folder).
+Each window has its own colour, never one that another open window wears, and can be given a name. A wash of the colour lies behind everything around the terminal (title bar, tab list, footer), and the icon wears it too, so windows tell apart at a glance. The row above the tab list has flat icon buttons, with colour when the mouse is over one: History, the window's colour, its name, Sessions (the layers) and Settings (the gear). Name and colour are kept across restarts. "No colour" in the colour menu gives the plain dark look and the untinted icon, and "Default name (Window N)" in the gear menu clears the name; `ctl window-colour colour=none` and `ctl window-name name=` do the same. The gear menu's "Default folder for new tabs…" sets where a new tab opens (kept in `folder.json`, one setting for every window; a folder given with `open <dir>`, `ctl new dir=` or `--cwd` still wins, and empty means the home folder).
 
 ### The tab switcher
 
@@ -96,6 +96,15 @@ A program in a tab that is blocked on you (Claude Code, say) runs `fxterm-tabs c
 ![History: a saved session, with its text in the preview](docs/screenshots/history.png)
 
 Every tab that closes or goes to sleep is kept, with its text, and so is every tab that was open when Tabs closed. Ctrl+Shift+H opens History. Search finds words in titles, folders and the saved text. Filter by date and kind, preview the text, copy it, copy the command that resumes it, or press Enter to resume it in a new tab.
+
+
+### Sessions: what was alive, and what sleeps
+
+The layers button (or F6 inside History) shows **Last session**: the tabs that were alive the last time Tabs ran, last alive first, with date, time and "3 h ago", their groups and folder, claude or shell, and a badge: **open** (a live tab has that claude session, or a shell of that name and folder), **asleep here**, or **not open**. Tabs keeps this record itself, once a minute while it runs (`runs/` in its folder, the newest 20), so it survives a crash or a Windows restart. Enter restores the chosen row, Space (or Insert) marks rows and F2 restores the marked ones, one after another (more than 5 asks first). The view stays open and the badge changes as you go. A restored tab opens in the background; the tab you were on stays shown.
+
+**Asleep now** (F7) lists every sleeping tab of every window, the longest asleep first, with a choice of 3, 7, 14 or 30 days. Delete closes the marked (or chosen) tabs after one question; they stay in History. Pinned tabs are listed and never closed there, and a window always keeps one tab. **All history** (F8) is the History above, with the same badge on each entry, a mark on those alive in the last run, a *Show* filter (all, open now, not open, alive last session), a *Sort* (last active, name, folder), and *every save* (otherwise only the newest entry of a claude session is shown). Every key is in the legend at the bottom of the view, and every item in it can be clicked.
+
+From outside: `ctl runs`, `ctl last-session`, `ctl restore session=<claude id>|index=<n>`, `ctl stale [days=7]` and `ctl close-stale days=<n> [dry=true]`.
 
 ### Compose box
 

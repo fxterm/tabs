@@ -66,6 +66,9 @@ public final class Control {
               key spec=meta+shift+e [window=0]       one key press to the window (ctrl, alt, shift, meta + a KeyCode name)
               switcher [window=0] [step=1] [query=]  open the Ctrl+Tab popup, optionally with text typed in its box
               switcher-shot file=<png>               a picture of the open popup;  switcher-close  closes it;  switcher-key spec=  a key to it
+              new-tab-popup [window=0] [query=]      open the new-tab popup (what + does): {rows:[{path,source}],selected,loading}; new-tab-popup-rows reads it
+                                                     again, new-tab-popup-shot file=<png>, new-tab-popup-key spec=  a key to it (enter, f2, f3, tab, escape)
+              new-tab-asks [on=true|false]               the setting "New tab asks for a folder" (the gear menu); without on= it only says what it is
               attention [on|off]                    a bell on the calling tab (run inside it): rings once, asks the user to switch to it; off takes it away
               whoami                                 run inside a tab: its id, window index, path (its groups, the outermost first), group and subgroup
                                                      (null when none), folder; read-only, about the caller only
@@ -417,6 +420,17 @@ public final class Control {
             case "switcher-shot" -> Snapshot.write(app.switcher.stage.getScene(), need(r, "file"));
             case "attention-key" -> TestHooks.pressKeys(app.attention.shown.stage.getScene(), need(r, "spec"));
             case "attention-shot" -> Snapshot.write(app.attention.shown.stage.getScene(), need(r, "file"));
+            case "new-tab-popup" -> {
+                app.newTabPopup.open(window(app, r), r.hasNonNull("query") ? r.get("query").asText() : null);
+                app.newTabPopup.describe(out);
+            }
+            case "new-tab-asks" -> {
+                if (r.has("on")) { Settings.cur.newTabAsks = r.get("on").asBoolean(); Settings.save(); }
+                out.put("on", Settings.cur.newTabAsks);
+            }
+            case "new-tab-popup-rows" -> app.newTabPopup.describe(out);
+            case "new-tab-popup-shot" -> Snapshot.write(app.newTabPopup.stage.getScene(), need(r, "file"));
+            case "new-tab-popup-key" -> TestHooks.pressKeys(app.newTabPopup.stage.getScene(), need(r, "spec"));
             case "switcher-close" -> app.switcher.close(true);
             case "switcher-key" -> TestHooks.pressKeys(app.switcher.stage.getScene(), need(r, "spec"));
             case "window-name" -> { var w = window(app, r); w.name = r.path("name").asText("").isBlank() ? null : r.get("name").asText(); w.look(); }

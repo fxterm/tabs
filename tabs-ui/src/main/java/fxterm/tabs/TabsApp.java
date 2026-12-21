@@ -30,6 +30,7 @@ public final class TabsApp extends Application {
     final Attention attention = new Attention(this);
     /** Ctrl+Tab: the popup that goes to any tab of any window. */
     final Switcher switcher = new Switcher(this);
+    final NewTabPopup newTabPopup = new NewTabPopup(this);
 
     /** A colour no open window wears, for a window that has none yet. */
     String freeColour() {

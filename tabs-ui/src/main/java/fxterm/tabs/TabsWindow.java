@@ -231,7 +231,7 @@ public final class TabsWindow {
         var alt = !Os.MAC && e.isAltDown() && !mod && !e.isShiftDown();
         var ctrlOnly = mod && !e.isAltDown() && !e.isShiftDown();
         var code = e.getCode();
-        if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.T) add();
+        if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.T) newTab();
         else if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.N) app.newWindow(null, Double.NaN, Double.NaN, this);
         else if ((ctrlShift || Os.MAC && ctrlOnly) && code == KeyCode.W) requestClose(selected());
         else if (ctrlShift && code == KeyCode.E) toggleCompose();
@@ -1246,6 +1246,12 @@ public final class TabsWindow {
         if (Ui.ask(stage, "Hibernate " + which.size() + (which.size() == 1 ? " tab?" : " tabs?"),
                 "Claude sessions resume when a tab is woken. Pinned tabs, a claude in the middle of a reply and a shell with a program running are left awake.",
                 "F2: hibernate    Esc: cancel")) hibernateMany(which);
+    }
+
+    /** The + button and Ctrl+Shift+T: the popup that asks for a folder, or (setting off) a tab at once as add() does. */
+    void newTab() {
+        if (Settings.cur.newTabAsks) app.newTabPopup.open(this, null);
+        else add();
     }
 
     /** A new tab right after the shown one, so it lands in the same group (under the same separator). */

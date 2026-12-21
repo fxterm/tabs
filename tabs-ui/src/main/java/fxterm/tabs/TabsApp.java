@@ -15,6 +15,8 @@ public final class TabsApp extends Application {
     TabbyTheme theme;
     SessionStore store;
     History history;
+    /** What was alive while this run lasted, written as it goes; null in a test run without its own state file. */
+    RunLog runs;
     RamWatch ram;
     /** Read aloud for the selection of a terminal; its controls show in the footer of the window it is reading in. */
     final ReadTerminal reader = new ReadTerminal(msg -> Platform.runLater(() -> message(msg)));
@@ -96,6 +98,7 @@ public final class TabsApp extends Application {
         new Hibernator(this::hidden, options, s -> history.record(s, "hibernated"), this::refreshAll).start();
         ram = new RamWatch(this::allTabs, this::refreshAll);
         ram.start();
+        if (!options.offscreen || options.state != null) { runs = new RunLog(options, () -> windows); runs.start(); }
         reader.changed = () -> windows.forEach(w -> w.footer.reading(reader));
         // a test run (off-screen, or its own state file) does not go to the network unless asked to
         updates = new UpdateCheck(() -> windows.forEach(w -> w.footer.updateStatus(updates)));
@@ -280,6 +283,7 @@ public final class TabsApp extends Application {
         var snapshot = new ArrayList<TabsWindow>(windows);
         var owner = (lastFocused != null ? lastFocused : snapshot.getFirst()).stage;
         Thread.ofPlatform().daemon().start(() -> {
+            if (runs != null) runs.tick();
             var lines = ClaudeProbe.commandLines();
             var all = snapshot.stream().flatMap(w -> w.tabs.stream()).toList();
             var saved = new ArrayList<SavedTab>();

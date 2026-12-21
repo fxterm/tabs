@@ -51,16 +51,15 @@ final class WsInfo implements TwoLevels.Reader {
                 proj == null ? null : heading(proj, folder), System.currentTimeMillis());
     }
 
-    /** A project's name as a heading: its long name while that is short enough to be one, else the folder's name, else (when
-     *  that is long too) its short name. */
+    /** A project's name as a heading: its long name while that is short enough to be one, else the folder's name (never the
+     *  short alias in proj.json, which reads like a code: a long heading is cut in the list instead). */
     private static String heading(JsonNode proj, Path folder) {
         var own = folder.getFileName() == null ? folder.toString() : folder.getFileName().toString();
         var name = text(proj, "longName", own);
-        if (name.length() > LONG) name = own;
-        return name.length() > LONG ? text(proj, "name", name) : name;
+        return name.length() > LONG ? own : name;
     }
 
-    private static final int LONG = 28;
+    private static final int LONG = 40;
 
     /** The file's content; an empty object when it is there but unreadable; null when it is not there. */
     private static JsonNode json(Path file) {

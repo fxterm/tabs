@@ -9,6 +9,8 @@ public final class Settings {
     static final Path FILE = Home.of("settings.json");
 
     public boolean autoHibernate, onlyWhenRamShort = true;
+    /** The + button and Ctrl+Shift+T ask for a folder first (off: a tab opens at once, as before). */
+    public boolean newTabAsks = true;
     public int ramShortMb = 2048, idleMin = 30, warnSeconds = 10;
 
     static Settings cur = new Settings();

@@ -78,7 +78,7 @@ public final class Sidebar {
     /** Under the list: + (a new tab), a separator with a label (added at the end; drag it to where the group should
      *  start) and one that sorts every tab into a group by its folder path. */
     private HBox addButtons() {
-        var plus = button("+", Ui.plus(theme), Os.keys("New tab (Ctrl+Shift+T)"), e -> app.add());
+        var plus = button("+", Ui.plus(theme), Os.keys("New tab (Ctrl+Shift+T)"), e -> app.newTab());
         // narrow sides, so that all three fit the list at its smallest width (160)
         var small = Ui.plus(theme) + " -fx-font-size: 12.5; -fx-opacity: 0.8; -fx-padding: 4 6 8 6;";
         plus.setMinWidth(Region.USE_PREF_SIZE);

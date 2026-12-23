@@ -143,17 +143,7 @@ public final class Quote {
             if (prp != null) {
                 var n = prpOf(prp, sessionId);
                 if (n != null) {
-                    var next = 1;
-                    // NN-prp.XX.x.md before the renumbering, NNNNXX-x.md since
-                    var old = n.length() == 2;
-                    var sub = Pattern.compile(old ? "^" + n + "-prp\\.(\\d\\d)\\." : "^" + n + "(\\d\\d)[-.]");
-                    try (var files = Files.list(prp)) {
-                        for (var f : files.toList()) {
-                            var m = sub.matcher(f.getFileName().toString());
-                            if (m.find() && !m.group(1).equals("99")) next = Math.max(next, Integer.parseInt(m.group(1)) + 1);
-                        }
-                    }
-                    return prp.resolve((old ? "%s-prp.%02d.reply.md" : "%s%02d-reply.md").formatted(n, next));
+                    return PrpLink.subFile(prp, n, "reply", "md");
                 }
             }
         } catch (IOException e) {
@@ -196,36 +186,51 @@ public final class Quote {
     /** Which PRP: the last one named in the session's own transcript that exists in this folder (a session is
      *  opened with "@prp/NNNN00-...md"); else the open one whose PRP or status file changed last. */
     public static String prpOf(Path prp, String sessionId) throws IOException {
-        var mains = new LinkedHashMap<String, Path>();
-        try (var files = Files.list(prp)) {
-            for (var f : files.sorted().toList()) {
-                var m = PRP_MAIN.matcher(f.getFileName().toString());
-                if (m.matches()) mains.put(number(m), f);
-            }
-        }
-        if (sessionId != null) {
-            var projects = Path.of(System.getProperty("user.home"), ".claude", "projects");
-            try (var dirs = Files.list(projects)) {
-                for (var d : dirs.toList()) {
-                    var t = d.resolve(sessionId + ".jsonl");
-                    if (!Files.isReadable(t)) continue;
-                    // the last one named: a long session moves on from the PRP it opened on
-                    try (var in = Files.lines(t)) {
-                        var found = in.flatMap(l -> PRP_NAME.matcher(l).results()).map(Quote::number)
-                                .filter(mains::containsKey).reduce((a, b) -> b);
-                        if (found.isPresent()) return found.get();
-                    }
-                }
-            } catch (IOException | UncheckedIOException e) {
-                // no or unreadable transcripts just means falling back
-            }
-        }
+        var mains = mains(prp);
+        var found = named(mains, sessionId);
+        if (found != null) return found;
         return mains.entrySet().stream().filter(e -> !closed(e.getValue()))
                 .max(Comparator.comparingLong(e -> touched(prp, e.getKey(), e.getValue())))
                 .map(Map.Entry::getKey).orElse(null);
     }
 
-    /** Closed by its name (before the renumbering) or by the status in its head (since). */
+/** Each PRP of the folder: its number to its requirement file. */
+static Map<String, Path> mains(Path prp) {
+    var mains = new LinkedHashMap<String, Path>();
+    try (var files = Files.list(prp)) {
+        for (var f : files.sorted().toList()) {
+            var m = PRP_MAIN.matcher(f.getFileName().toString());
+            if (m.matches()) mains.put(number(m), f);
+        }
+    } catch (IOException e) {
+        System.err.println("fxterm-tabs: " + prp + " unreadable: " + e);
+    }
+    return mains;
+}
+
+/** The last of these PRPs named in the session's transcript (a long session moves on from the PRP it opened on),
+ *  looked for in every claude folder; null when none is. */
+static String named(Map<String, Path> mains, String sessionId) {
+    if (sessionId == null) return null;
+    for (var home : ClaudeHomes.all()) {
+        try (var dirs = Files.list(home.resolve("projects"))) {
+            for (var d : dirs.toList()) {
+                var t = d.resolve(sessionId + ".jsonl");
+                if (!Files.isReadable(t)) continue;
+                try (var in = Files.lines(t)) {
+                    var found = in.flatMap(l -> PRP_NAME.matcher(l).results()).map(Quote::number)
+                            .filter(mains::containsKey).reduce((a, b) -> b);
+                    if (found.isPresent()) return found.get();
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            // no or unreadable transcripts: not named here
+        }
+    }
+    return null;
+}
+
+/** Closed by its name (before the renumbering) or by the status in its head (since). */
     static boolean closed(Path file) {
         if (file.getFileName().toString().endsWith(".closed.md")) return true;
         try (var lines = Files.lines(file)) {

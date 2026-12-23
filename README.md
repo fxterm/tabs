@@ -24,6 +24,8 @@ Click a label to fold its group. Each label also has a **Zz** button at its righ
 
 Give a tab a colour from its menu (right-click, Colour) and the colour shows as a strip at its left edge. The active tab is a lighter row with white text. If you prefer the whole row in the tab's colour, start Tabs with `--tab-fill full`.
 
+A tab that is running a PRP (of the [proj](https://littlejlib.github.io/proj/) tool) has two more entries at the top of that menu: open the PRP in notepadfx, and make a new sub-file of it.
+
 Drag a tab to reorder it (or press Ctrl+Shift+PgUp / PgDn). A new tab opens just after the current one.
 
 ### Groups inside groups: workspace, org, project

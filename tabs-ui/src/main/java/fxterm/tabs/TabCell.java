@@ -170,8 +170,16 @@ public final class TabCell extends ListCell<TerminalTab> {
             var tab = getItem();
             if (tab == null) return;
             if (openMenu != null) openMenu.hide();
-            openMenu = tab.separator ? side.separatorMenu(tab) : side.menu(tab);
-            openMenu.show(this, e.getScreenX(), e.getScreenY());
+            // the tab's PRP is read from disk first (PRP 001A), so that the menu appears once, complete
+            var x = e.getScreenX();
+            var y = e.getScreenY();
+            PrpLink.find(side.app.app, tab).thenAccept(prp -> javafx.application.Platform.runLater(() -> {
+                if (getItem() != tab) return;
+                if (openMenu != null) openMenu.hide();
+                openMenu = tab.separator ? side.separatorMenu(tab) : side.menu(tab);
+                if (prp != null) PrpLink.addTo(openMenu, side.app, prp);
+                openMenu.show(this, x, y);
+            }));
             e.consume();
         });
         // a press on a separator only starts a drag: it must not try to select the separator, whose "cannot be

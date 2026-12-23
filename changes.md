@@ -1,3 +1,5 @@
+New: **right-click a tab that is running a PRP** to open that PRP in notepadfx, or to make a new sub-file of it (it asks what the file is, takes the next free number and opens it). The PRP comes from the tab title (`billing-7-…`), else from the claude session in the tab; a tab that names no PRP has no such entries. For scripts: `ctl prp id=<tab> [new=<name>] [open=true]`.
+
 New: **groups inside groups, as deep as needed**: workspace, org, project. **▤ organize** puts every tab under the headings of its folder and asks about the ones whose folder does not tell (a claude started in the home folder), with the likely places to choose from. **Undo organizing** gives the old list back. Where a claude started in the home folder has no telling title, the project its own tool calls worked in is offered too.
 
 New: **a new tab lands in its group**. The + button, `run`, `open`, `ctl new` and a restored session go to the group of their folder (inside a workspace, a folder with a `wsinfo.json`), and missing headings are made. A launch whose script changes folder is followed there. `run --dir <folder>`, and `--group "code/org/repo"` names a group by its way down.

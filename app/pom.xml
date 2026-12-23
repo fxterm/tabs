@@ -71,7 +71,7 @@
             <plugin>
                 <groupId>io.github.jarrunner</groupId>
                 <artifactId>jr-maven-plugin</artifactId>
-                <version>1.6.0</version>
+                <version>1.11.0</version>
                 <executions>
                     <execution>
                         <!-- verify, after package's shade, so it hashes the jar just written -->

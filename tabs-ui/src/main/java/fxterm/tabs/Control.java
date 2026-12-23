@@ -80,7 +80,7 @@ public final class Control {
                                                      90% full, its limit goes up 256 MB so frames paint again, then a GC. Ends nothing. Answers the
                                                      pool before and after
             Ids come from `list`; they last while Tabs runs. Windows count from 0, tabs from 0 in list order.
-            """ + TreeCtl.HELP;
+            """ + PrpLink.HELP + TreeCtl.HELP;
 
     /**
      * A launch hands its request to the running window through the control socket: `new` opens the tab in whichever window
@@ -235,6 +235,7 @@ public final class Control {
         if (!cmd.equals("screen") && !cmd.equals("tail") && !cmd.equals("lag") && !cmd.equals("gfx")) Events.log("ctl", "request", req);
         if (cmd.equals("wait")) return Wait.run(app, req).toString();
         if (cmd.equals("release")) return GfxView.release(app).toString();
+        if (cmd.equals("prp")) return PrpLink.ctl(app, req).toString();
         if (cmd.equals("organize") || cmd.equals("group-by-folder") && req.path("levels").asText().equals("all")) return TreeCtl.organize(app, req).toString();
         if (cmd.equals("group-by-folder") && req.has("levels")) return groupInTwo(app, req).toString();
         // the folder is read from disk here, so that the tab goes straight to its group

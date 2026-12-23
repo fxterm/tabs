@@ -13,7 +13,7 @@ final class Projects {
     private static final Map<Path, Index> cache = new ConcurrentHashMap<>();
 
     /** A ticket at the start of a title: the project's name, then the number (letters or digits). */
-    private static final Pattern TICKET = Pattern.compile("^([\\p{L}\\d][\\p{L}\\d_.]*)-([0-9A-Z]{1,4})(?:\\b|-).*", Pattern.DOTALL);
+    static final Pattern TICKET = Pattern.compile("^([\\p{L}\\d][\\p{L}\\d_.]*)-([0-9A-Z]{1,4})(?:\\b|-).*", Pattern.DOTALL);
 
     /** The project a title names, or null. */
     static Path named(String title, Collection<Path> workspaces) {

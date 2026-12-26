@@ -114,7 +114,7 @@ public final class TestHooks {
             });
         });
         // a scripted demo, for screenshots: one step per line of the file, tabs counted from 1 as listed
-        //   wake N | select N | send N text (\r is Enter) | sleep MS | compose text | history | close-panel | shot FILE.png
+        //   wake N | select N | send N text (\r is Enter) | sleep MS | compose text | history | close-panel | key ctrl+v | selectall | shot FILE.png
         if (o.demo != null) Thread.ofPlatform().daemon().start(() -> {
             try {
                 for (var line : Files.readAllLines(Path.of(o.demo))) {
@@ -132,6 +132,7 @@ public final class TestHooks {
                                 case "close-panel" -> { app.hideHistory(); if (app.bottom.getChildren().contains(app.composer)) app.toggleCompose(); }
                                 case "shot" -> Snapshot.write(scene, p[1]);
                                 case "key" -> pressKeys(scene, p[1]);
+                                case "selectall" -> app.selected().widget.getTerminalPanel().selectAll();
                                 default -> System.err.println("demo: unknown step " + line);
                             }
                         } catch (Exception e) {
@@ -477,6 +478,9 @@ public final class TestHooks {
         var code = KeyCode.valueOf(parts.getLast().toUpperCase());
         var target = scene.getFocusOwner() != null ? scene.getFocusOwner() : scene.getRoot();
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, "", code, mods.contains("shift"), mods.contains("ctrl"), mods.contains("alt"), mods.contains("meta")));
+        // a real keyboard follows Ctrl+letter with the control character, which is what reaches the program
+        if (mods.contains("ctrl") && !mods.contains("shift") && code.isLetterKey())
+            Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_TYPED, String.valueOf((char) (code.getName().charAt(0) - 64)), "", KeyCode.UNDEFINED, false, true, false, false));
     }
 
     /** A key press as the keyboard would deliver it, sent to the focused node through the scene. */

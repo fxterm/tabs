@@ -26,7 +26,8 @@ public final class Os {
     }
 
     static String family() {
-        return WIN ? "Consolas" : "Menlo";
+        // Cascadia Mono comes with Windows 11; its wider, open letters read better than Consolas
+        return !WIN ? "Menlo" : Files.exists(Path.of(System.getenv().getOrDefault("WINDIR", "C:\\Windows"), "Fonts", "CascadiaMono.ttf")) ? "Cascadia Mono" : "Consolas";
     }
 
     /** Tabby's configuration file, where its colours and font size are read from. */

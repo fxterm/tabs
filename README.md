@@ -169,7 +169,8 @@ These are reads. `ctl screen` and `ctl tail` polls are not written to the log.
 
 ### Also
 
-- The right mouse button pastes (Ctrl+right-click keeps the menu).
+- Ctrl+C copies when text is selected and otherwise interrupts, as before; Ctrl+V pastes (with no text on the clipboard the key goes to the program). The right mouse button also pastes (Ctrl+right-click keeps the menu).
+- A cmd tab with the plain default prompt gets two lines: the folder, then `❯` to type after. With [Clink](https://github.com/chrisant996/clink) installed the first line also has the git branch and time, `❯` turns red after a failed command, and Clink suggests from your history as you type. A `%PROMPT%` of your own is kept.
 - The footer tells whether a newer Tabs is released: it checks when Tabs starts and every 24 hours, and the small button beside the status checks now. Nothing is downloaded by itself. When one is out, click "Update ... available": Tabs asks, downloads it (checked against its SHA-256), replaces itself, and offers to restart, with every tab saved and waking where it was. The same on a Mac. From a terminal: `fxterm-tabs -Xjr:update` (a copy not started through the release exe opens the release page instead).
 - The footer shows the tab's folder; click it to copy. Copy text copies the whole tab, Find (Ctrl+F) searches it.
 - A tab's menu: copy folder path, copy command (the line that brings the tab back in any cmd window), rename, colour, duplicate, hibernate or restore, move to window, insert separator above, close, close tabs above / below / others.
@@ -214,7 +215,7 @@ Settings and saved state live in `%USERPROFILE%\fxterm\tabs`: open tabs, window 
 ## Options
 
 - `--tab-fill strip|full` a tab's colour as the strip at its edge (the default), or filling the row
-- `--font N`, `--family NAME` the terminal font (Consolas on Windows, Menlo on a Mac)
+- `--font N`, `--family NAME` the terminal font (Cascadia Mono on Windows, else Consolas; Menlo on a Mac)
 - `--theme tabby|vscode` colours from an existing Tabby configuration (the default on Windows), or VS Code's Dark Modern terminal (the default on a Mac)
 - `--shell CMD` the shell for new tabs (cmd.exe on Windows, your login shell on a Mac)
 - `--restore false` start with a fresh tab instead of the saved ones

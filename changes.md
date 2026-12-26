@@ -1,3 +1,5 @@
+New: **easier typing and copy/paste**. Ctrl+C copies selected text and Ctrl+V pastes. cmd tabs get a two-line prompt (with Clink: the git branch, the time, and a red mark after a failure). Text has a little more room between rows and uses Cascadia Mono.
+
 New: **right-click a tab that is running a PRP** to open that PRP in notepadfx, or to make a new sub-file of it (it asks what the file is, takes the next free number and opens it). The PRP comes from the tab title (`billing-7-…`), else from the claude session in the tab; a tab that names no PRP has no such entries. For scripts: `ctl prp id=<tab> [new=<name>] [open=true]`.
 
 New: **groups inside groups, as deep as needed**: workspace, org, project. **▤ organize** puts every tab under the headings of its folder and asks about the ones whose folder does not tell (a claude started in the home folder), with the likely places to choose from. **Undo organizing** gives the old list back. Where a claude started in the home folder has no telling title, the project its own tool calls worked in is offered too.

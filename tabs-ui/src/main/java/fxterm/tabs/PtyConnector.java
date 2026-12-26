@@ -69,7 +69,7 @@ public final class PtyConnector implements TtyConnector {
         env.computeIfPresent("JAVA_TOOL_OPTIONS", (k, v) -> v.contains("io.github.jarrunner") ? null : v);
         // `cmd` as well as `cmd.exe`: launchers write it either way, and without this the tab's folder stays where it was started
         if (!argv.isEmpty() && Path.of(argv.getFirst()).getFileName().toString().toLowerCase(Locale.ROOT).matches("cmd(\\.exe)?"))
-            env.put("PROMPT", CWD_PROMPT + env.getOrDefault("PROMPT", "$P$G").replaceFirst("^CLINK ", ""));
+            CmdPrompt.apply(env);
         name = String.join(" ", argv);
         var dir = cwd != null && Files.isDirectory(Path.of(cwd)) ? cwd : System.getProperty("user.home");
         process = new PtyProcessBuilder().setCommand(argv.toArray(String[]::new)).setEnvironment(env)
